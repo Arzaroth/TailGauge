@@ -14,8 +14,10 @@ providers with the `accounts` capability have it, which today is Tailscale.
   else "Unknown account". A nickname equal to the account is skipped:
   Tailscale defaults the nickname to the login, so two profiles on one login
   would draw the same label (`two_profiles_on_one_login_are_told_apart_by_their_tailnets`).
-  `account_labels` then replaces a label two profiles still share with each
-  one's login, so different people on one tailnet read apart
+  `account_labels` then lengthens a label two profiles still share, only for
+  those profiles and until none is shared: the login, then the label with the
+  login, then the label with the id, so different people on one tailnet read
+  apart
   (`two_logins_on_one_tailnet_are_told_apart_by_their_logins`); the
   connection rows and `selectedAccountLabel` both use it.
 - **Section.** `connections_section` emits one `account:<id>` row per profile
