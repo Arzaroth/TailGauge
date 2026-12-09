@@ -92,10 +92,15 @@ pub fn parse_accounts(raw: &str) -> AccountsResult {
 
 /// What to call an account, in the order a person would recognise it.
 pub fn account_label(account: &Account) -> String {
-    for value in [&account.nickname, &account.tailnet, &account.account] {
-        if let Some(value) = value
-            && !value.is_empty()
-        {
+    let nickname = account
+        .nickname
+        .as_ref()
+        .filter(|nickname| account.account.as_ref() != Some(*nickname));
+    for value in [nickname, account.tailnet.as_ref(), account.account.as_ref()]
+        .into_iter()
+        .flatten()
+    {
+        if !value.is_empty() {
             return value.clone();
         }
     }
