@@ -2,21 +2,22 @@
 
 Rewritten at the end of every `upstream-check` run.
 
-## Last checked: 2026-11-04
+## Last checked: 2026-12-09
 
 | Upstream | Baseline | Notes |
 | --- | --- | --- |
-| basecamp/omarchy | `9b525a93` on `quattro` (2026-11-04) | Local omarchy is `4.0.6-1`, running on Qt `6.12.0` |
-| tailscale/tailscale | CLI `v1.104.5` | Local CLI is 1.104.2. Fixtures in `crates/tailgauge-core/tests/fixtures/` still match the live CLI shape |
-| netbirdio/netbird | `v0.82.0` (2026-10-29), HEAD `313f71fb` | Local CLI is 0.82.0. Fixtures date from 2026-09-16 (about v0.78.2); `status --json` live still matches them. `networks list` not recaptured: the local client's login has expired |
-| GNOME Shell | `51.1` | **`metadata.json` lists 45 to 50; 51.0 shipped 2026-09-14 and is not listed** |
-| Plasma | `v6.8.2` (2026-10-27) | The plasmoid declares `X-Plasma-API-Minimum-Version` 6.0; still the 6.x API |
-| selvedge | pinned `v0.8.0`, latest `v0.13.0` | 0.9 to 0.13 add brands, plans, usage and catalog for TokenGauge; no updater fix, no bump needed |
-| tsui | `2018695b` on `main` (2026-10-25) | |
-| trayscale | `67266aa8` on `master` (2026-10-26) | |
-| KTailctl | `64ca9beb` on `main` | |
+| basecamp/omarchy | `e828d50c` on `quattro` (2026-12-09) | Local omarchy is `4.6.0-1`; `omarchy-plugin-validate build/arzaroth.tailgauge` exits 0 against it |
+| tailscale/tailscale | `v1.106.4` (2026-12-04) | Local CLI is 1.104.7. Live `Self` carries every field the fixture reads, `switch --list --json` keys unchanged. `exit-node list` not checked live: this tailnet has no exit nodes, and the live `Peer` was null |
+| netbirdio/netbird | `v0.85.0` (2026-12-07) | Local CLI is 0.84.1; `status --json` and `networks list` both answer this user and match the fixtures' shape |
+| zerotier/ZeroTierOne | `1.16.2` (2026-05-28), `dev` HEAD `899352e3` (2026-07-22) | Newest Docker Hub tag is still `1.14.2`, `record.sh`'s default. No local CLI |
+| GNOME Shell | `51.2` | `metadata.json` lists 45 to 51 |
+| Plasma | `v6.8.4` | Still the 6.x API |
+| selvedge | pinned `v0.8.0`, latest `v0.17.0` | 0.14 to 0.17: brand marks, hourly usage export, macOS `proc::start_time`; no updater fix, no bump needed |
+| tsui | `2018695b` on `main` (2026-10-25) | No commits since the last check |
+| trayscale | `9519976f` on `master` (2026-12-08) | |
+| KTailctl | `290e54bd` on `main` (v0.23.1, 2026-12-07) | |
 
-Checked against TailGauge at `f3b8c01` (0.8.0).
+Checked against TailGauge at `6e880c5` (0.11.0).
 
 ## Where we forked from
 
@@ -32,75 +33,68 @@ Checked against TailGauge at `f3b8c01` (0.8.0).
   the same shell. It is a third-party plugin and shares no files with theirs
   except the dot-grid icon.
 
-## Backport status (2026-11-04)
+## Backport status (2026-12-09)
+
+The 2026-11-04 backports (GNOME 51, peer key expiry, no-animations mode)
+merged in `b188b6f` and shipped by 0.11.0.
 
 ### Diverged on purpose: received images still get no notification preview
 
 `d743f8e8` (2026-10-22) reverted the `dc2b1809` change we backported in
 `c6ae698`: `omarchy-tailscale-receive` passes `--image` again for image
-extensions, reasoning that Taildrop only accepts files from your own devices.
-Ours keeps `image: None` in `announce` (`crates/tailgauge/src/receive.rs`): a
-compromised or shared device of your own is still a decoder input nobody asked
-for, and the click still opens the file. Revisit only if a user asks.
+extensions. Ours keeps `image: None` in `announce`
+(`crates/tailgauge/src/receive.rs`). Revisit only if a user asks.
 
-### Backported on `fix/upstream-backports`
+### Backported on `fix/upstream-backports-2`
 
-- **GNOME 51.** `shell-version` stopped at `"50"`, so GNOME 51 disabled the
-  extension as incompatible. Now listed, after `tests/gnome/shell/run.sh
-  --gnome 51` drew and scrolled the menu on 51.1; `@girs/gnome-shell` moved to
-  `51.0.1` with it.
-- **Peer key expiry**, after tsui `9fbd5120`. `peer_detail_rows` shows
-  `Key expiry`: time left, or "Expired" when Tailscale says `Expired` or the
-  `KeyExpiry` date has passed. On this machine's tailnet, 14 of 52 peers read
-  "Expired".
-- **Animations follow no-animations mode**, after `8918fbae` / `aaccd247`.
-  `Style.duration()` only exists from omarchy 4.5 (`b18ab495`, 2026-09-28),
-  so the widget goes through a `motion()` helper that falls back to the plain
-  duration on 4.0.6; checked live on 4.0.6 with no QML errors.
+- **A dangling symlink strands a Taildrop file** (`4574aa8b`). `claim_path`
+  tested `exists()`, which follows the link, so a dangling symlink with the
+  incoming name kept the file staged forever; it now reads
+  `symlink_metadata`.
+- **Staging is `0700`** (`4574aa8b`), set again when it already existed.
+- **A nickname that mirrors the login yields to the tailnet** (`2d33fd59`).
+  This machine's own profile has `nickname == account`.
+- Found on the way: NetBird 0.84 listens on `/var/run/netbird/main.sock`, so
+  the e2e test for a stopped NetBird met the host's real daemon through the
+  instance-directory fallback. It steps aside when one listens.
 
-### Open candidates
+### In progress on their own branches
 
-- **Huge tailnets.** `c872d57c` polls `status --json --peers=false` while the
-  panel is closed, publishes arrays only when their content changed, and
-  virtualizes the machine list (measured: 4.6s to 0.17s of shell CPU per poll
-  on 3,900 peers). Every TailGauge poll runs full `status --json` and
-  `panel_spec` emits every machine row; `gather::Ui` carries no "panel open"
-  flag. Not hit on a ~50-peer tailnet. A real backport is a `Ui` field, a
-  light-status path in `gather.rs` / `providers/`, and row virtualization on
-  all four surfaces.
+- **Rename a connection from the panel** (`3a1ab846`), on
+  `feature/rename-connection`.
+- **Huge tailnets** (`c872d57c`, `2f5ef897`): light polling while the panel
+  is closed and row virtualization, on `feature/light-polling`.
 
 ### Verified, no action
 
-- `Model.js` unchanged since 2026-10-20.
-- `1e2d9f9b` stacks Taildrop toasts by passing `--app-name Taildrop`; ours
-  already sends `--app-name=TailGauge` (`crates/tailgauge/src/notify.rs`).
-- `d743f8e8` also ordered their receive unit after UWSM's env import, because
-  their strings need `OMARCHY_PATH`. Ours are plain English and
-  `systemd/tailgauge-receive.service` reads no session env; its `~` shortening
-  (`tildify`) was never affected by their quoting bug.
-- `shell/Ui` changes to components we use are additive: `KeyboardPanel`
-  gained card morphing, live height growth and press feedback;
-  `PanelKeyCatcher` a `reorderableSideways` flag; `PanelToolTip` word wrap;
-  `BarIconButton` a press give. `Panel.qml`'s `ShellIpc` now gets an empty
-  target when `manageIpc` is false, which is what ours sets (it runs its own
-  `IpcHandler`). `PluginBarApi` gained `popoutCardFor` / `notePopoutCard`,
-  used by `KeyboardPanel` itself. `ScreenMoveRemap` was removed; we never
-  imported it.
-- `PluginRegistry.qml` (`c726e6a7`, `a0010440`): bytecode-reload and bar-entry
-  restore fixes, no schema change. `omarchy-plugin-validate
-  build/arzaroth.tailgauge` exits 0 against 4.0.6.
-- Tailscale 1.104.1 to 1.104.5: no file under `cmd/tailscale/cli` or
-  `ipn/ipnstate` changed (SSH hardening, DNS, magicsock). Live `status --json`
-  carries every field we read with `Self.CapMap` file-sharing, `switch --list
-  --json` keys are unchanged, the `exit-node list` header matches, and
-  `cargo test -p tailgauge-core` passes.
-- NetBird 0.78.2 to 0.82.0: on the paths we drive, only `dd38fabc` (opt-in
-  `--table` on `status`) and `up` changes that touch no flag we pass.
-- Peers, first look (no prior baseline): trayscale's exit-node fixes
-  (`212e4007`, `22d7ed36`) live in its LocalAPI layer, which we do not have;
-  the rest is a GTK refactor. KTailctl only added a Nix flake and a
-  startup-feedback fix. tailray added exit-node selection, which we have.
-  tailscale-gnome-qs has not been pushed since 2025-03 and is not watched.
+- `d756cd8d` (Taildrop clipboard sharing) is a new Omarchy feature built on
+  `wl-copy` and their notification actions; nothing in ours to fix.
+- `3b717fad` (`--help` on `omarchy-tailscale-send`); `tailgauge send` has
+  clap.
+- `2f5ef897` also validates `$USER` before `pkexec tailscale set --operator`;
+  ours expands `$(id -un)` inside the shell command, so no user-controlled
+  string reaches it.
+- `shell/Ui`: every component we import only gained properties
+  (`BarIconButton` insets, `KeyboardPanel.yielding`, `PanelActionButton`
+  `outlined` / `iconSource`, `PanelKeyCatcher.shiftHeld`, `TextField`
+  `revealed` / `trailingPadding`). Upstream now runs qmllint in CI
+  (`7e2c163e`).
+- `PluginRegistry.qml` (`0810fdb9`, `4918a612`, `cbc96b06`): manifest scan
+  hardening and parallel startup; validation still passes.
+- Tailscale: `c069cc65` / `5e622e4a` add `Protocol` / `LastProtocol` to
+  `PeerStatus` (hybrid post-quantum sessions), additive. `8610e7cc`
+  (unreleased) keeps prefs on a bare `tailscale up` in `NeedsLogin`, which is
+  what `login_plan` runs: it only gets better.
+- NetBird 0.82 to 0.85: `2d3c816a` adds IPC authorization and profile
+  ownership, deprecating TCP daemon IPC (our socket probe already leaves a
+  non-`unix://` address to the CLI). `status` and `networks list` still
+  answer this user on 0.84.1; `up` / `down` by a non-owner were not tried.
+  `c3c854ca` / `f2745710` moved global flags we never pass.
+- ZeroTier: nothing since the last release.
+- Peers: trayscale moved to bus-driven refreshes and fixed profile-switch
+  races in its LocalAPI layer, which we do not have. KTailctl added a ping on
+  peer pages, a settings submenu, and middle click toggles Tailscale again
+  (ours cycles the provider on purpose). tsui is quiet.
 
 ## Known one-way differences, ours ahead, not to be "fixed" toward upstream
 
