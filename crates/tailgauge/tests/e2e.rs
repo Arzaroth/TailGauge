@@ -70,6 +70,7 @@ impl Machine {
                      'set --nickname=fail') exit 1 ;;\n\
                      'set --nickname=slow') /bin/sleep 1 ;;\n\
                      'set '*) ;;\n\
+                     'up '*|'down '*) ;;\n\
                      *) exit 1 ;;\nesac\n",
                     f = fixtures().display()
                 ),
@@ -1185,4 +1186,36 @@ fn a_switch_asked_while_a_rename_is_away_waits_for_it_to_come_back() {
         "bbbb",
         "the user's switch is the one that stands"
     );
+}
+
+#[test]
+fn the_switch_flipped_while_a_rename_is_away_waits_for_it_to_come_back() {
+    for (asked, ran) in [("down", "down"), ("toggle", "down"), ("up", "up")] {
+        let machine = Machine::with(&["tailscale-profiles"]);
+        let mut rename = machine
+            .command(&["ctl", "rename-account", "bbbb", "--", "slow"])
+            .spawn()
+            .expect("the rename starts");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !machine
+            .profile_calls()
+            .iter()
+            .any(|l| l == "set --nickname=slow")
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the rename never got going"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+
+        let (code, _, stderr) = machine.run(&["ctl", asked]);
+        assert_eq!(code, 0, "{asked}: {stderr}");
+        assert!(rename.wait().expect("the rename ends").success());
+        assert_eq!(
+            machine.profile_calls(),
+            ["switch bbbb", "set --nickname=slow", "switch aaaa", ran],
+            "{asked} landed on the profile the rename borrowed"
+        );
+    }
 }
