@@ -229,6 +229,35 @@ mod tests {
     }
 
     #[test]
+    fn a_login_that_lands_on_another_label_is_lengthened_again() {
+        let named = |id: &str, nickname: &str, login: &str| Account {
+            id: id.into(),
+            nickname: Some(nickname.into()),
+            account: Some(login.into()),
+            ..Account::default()
+        };
+        let accounts = [
+            named("a", "work", "ada@example.com"),
+            named("b", "work", "admin@example.com"),
+            named("c", "ada@example.com", "claire@example.com"),
+        ];
+        assert_eq!(
+            account_labels(&accounts),
+            [
+                "work (ada@example.com)",
+                "admin@example.com",
+                "claire@example.com"
+            ]
+        );
+
+        let twins = [
+            named("x", "home", "ada@example.com"),
+            named("y", "home", "ada@example.com"),
+        ];
+        assert_eq!(account_labels(&twins), ["home (x)", "home (y)"]);
+    }
+
+    #[test]
     fn a_label_falls_through_to_whatever_is_left() {
         let by_id = Account {
             id: "9".into(),
