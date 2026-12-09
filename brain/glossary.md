@@ -92,6 +92,13 @@ that blur it. Back to the root map: [BRAIN.md](BRAIN.md).
 - **Connections** - the section that switches Tailscale profiles; its rows are
   accounts. See [features/accounts.md](features/accounts.md). Avoid: accounts
   section, profiles menu.
+- **Rename** (a connection) - set a Tailscale profile's nickname from its
+  row, `ctl rename-account ID -- NAME`. See
+  [features/accounts.md](features/accounts.md#renaming). Avoid: relabel,
+  set nickname (the CLI's words, not the panel's).
+- **Profile lock** - `profile-<provider>.lock` in the cache directory, held
+  by `ctl` while it switches profile, sets an exit node or renames, so those
+  queue rather than interleave. Avoid: rename lock, switch mutex.
 - **Exit node** - a node this machine routes its traffic through; the
   tailnet's own (`ownExitNodes`) or a Mullvad one. Avoid: gateway, proxy.
 - **Mullvad region** - one city of the Mullvad fleet, keyed by country and

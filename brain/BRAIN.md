@@ -51,7 +51,7 @@ use the indexes.
 | Doc | What's here |
 |---|---|
 | [connection.md](features/connection.md) | The header switch, the optimistic flip, login, `tailgauge ctl`. |
-| [accounts.md](features/accounts.md) | The Connections section: Tailscale profiles and the operator offer. |
+| [accounts.md](features/accounts.md) | The Connections section: switching and renaming Tailscale profiles, and the operator offer. |
 | [exit-nodes.md](features/exit-nodes.md) | Tailnet exit nodes, the recent Mullvad shortlist, the picker. |
 | [machines.md](features/machines.md) | This device, peers, offline sorting, copy options, search. |
 | [netbird.md](features/netbird.md) | NetBird as a second provider, and switching providers. |

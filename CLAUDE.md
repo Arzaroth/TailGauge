@@ -200,6 +200,22 @@ leaves them all and joins back what it took, from the networks remembered in
   containers with no account; re-record rather than hand-edit them, and keep
   the public-address scrub.
 
+## Renaming a connection borrows its profile
+
+`tailscale set --nickname` names only the selected profile, so `ctl
+rename-account ID -- NAME` switches to another, names it and always switches
+back, reporting the first failure. See `brain/features/accounts.md`.
+
+- **Every profile change queues on the profile lock.** A switch or an exit
+  node landing between a rename's two switches acts on the borrowed profile,
+  or is undone by the switch back (upstream Omarchy, 2026-11, guarded it in
+  its one frontend). `switch-account`, `exit-node` and `rename-account` hold
+  `profile-<provider>.lock` in the cache directory, so the second waits.
+  `a_switch_asked_while_a_rename_is_away_waits_for_it_to_come_back`.
+- **The name is one argv element after `--`**, never a shell line, and the
+  editor draws from a draft held above the row, or a poll's redraw takes what
+  was typed. `every_frontend_renames_a_connection_and_keeps_the_draft_across_a_redraw`.
+
 ## One binary, many names
 
 Every job is a subcommand of `tailgauge`; a `tailgauge-<sub>` symlink per

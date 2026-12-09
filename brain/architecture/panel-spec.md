@@ -75,7 +75,7 @@ draw one. `panel.ts` `SECTION_IDS` must match the list exactly.
 | `update` | (none) | `update.available` | one `update` row, action `update`, `busy` = `updating` |
 | `providers` | VPN | more than one drivable provider | `provider:<id>`, action `switchProvider` |
 | `self` | This device | provider ready, active, and the self peer has copy options | `self`, action `copy` |
-| `connections` | Connections | `accessDenied` with a backend `authorization()`, or the accounts capability and (more than one account, or `accountsAccessDenied`) | `auth` (action `authorize`, words from the backend) first when access is denied, then `account:<id>` (action `switchAccount`) |
+| `connections` | Connections | `accessDenied` with a backend `authorization()`, or the accounts capability and (more than one account, or `accountsAccessDenied`) | `auth` (action `authorize`, words from the backend) first when access is denied, then `account:<id>` (action `switchAccount`, row action `rename` when the backend has `rename_account()`) |
 | `exitNodes` | Exit nodes | exit-node capability, active, rows not empty | the tailnet's own `exit:<id>` nodes, up to 5 recent or active Mullvad nodes (`recent_mullvad_nodes`), then the `mullvad:add` picker |
 | `networks` | Networks | networks capability (NetBird, ZeroTier), rows not empty, and active or switched by its networks (ZeroTier keeps its rows while off) | `network:<id>`, labelled by name (else id), action `selectNetwork` with hint `Join` / `Leave`, or `openUrl` with hint `Log in` and `payload.url` for a network waiting on its SSO login |
 | `machines` | Machines | provider ready and active | `machines:search` above 8 peers (`MACHINE_SEARCH_MIN`), `machines:empty`, then `peer:<id>` |
@@ -97,14 +97,16 @@ codepoint, what Omarchy draws), `action`, `current`, `busy`, `bold`,
   `switchAccount`, `setExitNode`, `togglePicker`, `selectNetwork`, `update`
   (the header's is `toggle`). **`actions`** are the secondary buttons,
   `RowAction {id, label, icon, glyph}`: `detail` (Show / Hide details), `send`
-  (only when `can_send_files`), `copy`; the header carries `refresh`. A
+  (only when `can_send_files`), `copy`, `rename` (Rename, on a connection;
+  [accounts.md](../features/accounts.md#renaming)); the header carries
+  `refresh`. A
   frontend's single-letter keys follow the actions a row carries
   (`panel_row_has_action`), not its kind.
 - **`copyOptions`** (`peer_copy_options`): `name`, `dns`, `ipv6`, `ip`, `key`, in
   that order, each only when non-empty.
 - **`busy`** names the command a row waits on: `switchingAccountId`,
-  `settingExitNodeId`, `selectingNetworkId` from the `--ui` state, matched
-  against the raw source id (`account.id`, the exit node's or Mullvad region's
+  `renamingAccountId`, `settingExitNodeId`, `selectingNetworkId` from the
+  `--ui` state, matched against the raw source id (`account.id`, the exit node's or Mullvad region's
   `id`, `network.id`), not the row id (`account:<id>`). The `update` row is
   busy while `updating`, the `auth` row while `busy`.
 - **`children`**: a peer's detail rows (`peer_detail_rows`, `detail:<field>`,
@@ -134,7 +136,7 @@ clap's default):
 | `activeProviderId` | `PanelState` | Which provider is shown; empty, or naming one not installed, falls back to the first supported installed one in registry order (`providers::active_provider`) |
 | `active` | `PanelState.active` | The optimistic toggle. Absent means "ask the daemon"; `false` means "the user just turned it off" |
 | `busy`, `updating`, `actionStatus`, `lastError` | `PanelState` | Work the user asked for, and its words |
-| `switchingAccountId`, `settingExitNodeId`, `selectingNetworkId` | `PanelState` | Which row is in flight |
+| `switchingAccountId`, `renamingAccountId`, `settingExitNodeId`, `selectingNetworkId` | `PanelState` | Which row is in flight |
 | `version` | `PanelState.version` | The widget's own version, for the footer |
 | `phraseIndex` | `ResolveOptions` | Which header phrase to show; frontends tick it every 2.8 s while the panel is open (Plasma and Omarchy only while connected) |
 | `recentRegions` | `ResolveOptions` | Mullvad keys `Country\nCity`, most recent first |
@@ -173,6 +175,7 @@ when a decision leaks into a desktop:
 | `every_frontend_is_flipped_and_none_has_a_model_left_to_call` | importing `model.js`, calling `resolvePanel` / `parseStatus` / `parseAccounts` / `parseExitNodeList`; requires the `tailgauge panel --json` argv |
 | `no_qml_frontend_rebuilds_its_rows_just_to_redraw_them` | handing the sections, rows or children arrays to a Repeater (requires counted models such as `model: root.panel.sections.length`) |
 | `every_frontend_keeps_its_search_field_across_a_redraw` | losing `syncRegistration()` in QML, or GNOME rebuilding on anything but its signature (`_applySearch`) |
+| `every_frontend_renames_a_connection_and_keeps_the_draft_across_a_redraw` | a surface that renames other than through `ctl rename-account ID -- NAME`, or draws the editor from a draft held in the row |
 | `no_frontend_assembles_its_own_search_haystack` | reading `.DisplayName`, `.HostName`, `.DNSName`, `.UserName`, `.City`, `.Country` where it filters; requires `searchKey` |
 | `no_frontend_gates_a_control_on_background_work` | an `enabled:` / `enabled =` line mentioning `busy` |
 | `every_frontend_tells_the_service_when_the_panel_is_on_screen` | a frontend with no `attentive` |

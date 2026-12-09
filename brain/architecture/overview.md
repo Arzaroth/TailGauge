@@ -70,7 +70,7 @@ TUI (tui.rs)  calls gather::panel_state + panel_spec in-process on a worker thre
   panel never waits on GitHub (e2e `the_panel_never_waits_on_github`). The
   frontends refresh that cache with `tailgauge --check-update` every six hours.
 - Acting goes the other way through the binary too: `tailgauge ctl
-  [--provider ID] <up|down|toggle|exit-node --peer JSON|switch-account|select-network|authorize>`,
+  [--provider ID] <up|down|toggle|exit-node --peer JSON|switch-account|rename-account ID -- NAME|select-network|authorize>`,
   `tailgauge send --peer JSON`, `tailgauge copy TEXT`, `tailgauge --update`. A
   row's `payload` goes back as it came, so which address a peer is reached by
   (`panel::exit_node_target`, `peer_address`) stays the core's rule. See

@@ -49,7 +49,9 @@ list in [panel-spec.md](panel-spec.md).
   answered instead) and the XDG dirs moved inside it. Covers the gather end to
   end: no CLI, a running tailnet, Mullvad regions, the bar, a dead daemon,
   optimistic state, `the_panel_never_waits_on_github`, `ctl` per provider,
-  ZeroTier's switch and its remembered networks, and
+  ZeroTier's switch and its remembered networks, renaming a profile (a
+  `tailscale-profiles` fake that logs every call and keeps the selected
+  profile in a file, so a switch racing a rename shows up in the order), and
   `every_command_the_frontends_invoke_exists`, which greps the frontend sources
   for `tailgauge` argv literals and `_ctl(...)` calls and runs each with
   `--help`. One thing it cannot isolate: NetBird's socket fallback reads the
@@ -58,8 +60,9 @@ list in [panel-spec.md](panel-spec.md).
 - Inner unit tests: `main.rs` (alias splicing, update-flag exclusivity,
   `the_installer_the_packages_and_the_updater_write_the_same_aliases`, over
   every file with a `for alias in` loop), `send.rs`,
-  `file_select.rs`, `receive.rs`, `tui.rs` (pane building, search, cursor,
-  provider choice), and the distribution tests below.
+  `file_select.rs`, `receive.rs`, `ctl.rs` (`rename_in_turn` against a
+  recording runner), `tui.rs` (pane building, search, cursor, provider
+  choice, renaming), and the distribution tests below.
 - **Distribution tests** in `crates/tailgauge/src/project.rs` read
   `release.yml`, the manifests and `scripts/compat/tailgauge-update` as text:
   the published archive names match selvedge's `arch_target()` +

@@ -36,7 +36,7 @@ Each has one service file that owns the subprocesses (`ProviderService.qml`,
   provider.
 - **Acts** only through the binary: `_ctl(kind, action, extra)` builds
   `tailgauge ctl [--provider <id>] <action>` (`up`, `down`, `switch-account`,
-  `exit-node --peer <payload>`, `select-network <id> [--leave]`, `authorize`);
+  `rename-account <id> -- <name>`, `exit-node --peer <payload>`, `select-network <id> [--leave]`, `authorize`);
   copy is `tailgauge copy <text>`, send is `tailgauge send --peer <payload>`,
   URLs go to `xdg-open`, updates are `tailgauge --check-update [--force]` and
   `tailgauge --update`. One command per kind runs at a time.

@@ -1,7 +1,7 @@
 # Accounts ("Connections")
 
 Switching between Tailscale profiles (several logins or tailnets on one
-daemon). The section is titled **Connections**, its rows are accounts; only
+daemon), and renaming them. The section is titled **Connections**, its rows are accounts; only
 providers with the `accounts` capability have it, which today is Tailscale.
 
 - **Reading.** `gather::extras` runs `tailscale switch --list --json` (the
@@ -22,7 +22,8 @@ providers with the `accounts` capability have it, which today is Tailscale.
   connection rows and `selectedAccountLabel` both use it.
 - **Section.** `connections_section` emits one `account:<id>` row per profile
   (`action: switchAccount`, `current`/`bold` on the selected one, `busy` while
-  `switchingAccountId` matches). Visible when the provider has accounts
+  `switchingAccountId` or `renamingAccountId` matches, and a `rename` row
+  action, "Rename", when the backend has `rename_account()`). Visible when the provider has accounts
   **and** there is a choice: more than one profile, or the operator prompt
   (`connections_appear_only_with_a_choice_to_make`); or, for any provider,
   when its CLI refuses this user outright (`accessDenied`, below). Account rows carry no
@@ -30,6 +31,42 @@ providers with the `accounts` capability have it, which today is Tailscale.
 - **Switching.** The frontend runs `tailgauge ctl --provider tailscale
   switch-account <id>`, which runs `tailscale switch <id>`; failure is a
   critical notification "Could not switch profile" when unattended.
+
+## Renaming
+
+A row's `rename` action (its pen button, or `e` on the row) puts an editor
+in the row's place, seeded with the row's label. Enter runs `tailgauge ctl
+--provider tailscale rename-account <id> -- <name>`; Escape, an unchanged
+name or a blank one runs nothing. The name follows `--` so one starting with
+a dash is not read as a flag. Each desktop holds the draft above the row
+(`renameDraft` on the panel, `_rename` on the GNOME indicator, `renaming` in
+the TUI), so a poll that redraws or rebuilds the row puts it back, and a row
+that goes away closes its editor. GNOME keeps the row a plain item, so a
+click still switches, and opens the editor as a row of its own beneath it.
+
+`ctl rename-account` (`ctl::rename_account`, `rename_in_turn`):
+
+- Trims the name and refuses a blank one, or an empty id, before anything
+  runs. A provider without `rename_account()` is refused the same way.
+- Reads the selected profile from `accounts()`. `tailscale set
+  --nickname=NAME` names only that one, so for the selected profile that is
+  the whole job. For another it runs `switch <id>`, then `set --nickname`
+  only if the switch worked, then **always** `switch <selected>`; the first
+  failure is the one reported ("could not switch to X to rename it", "could
+  not rename X", "renamed X, but could not switch back to Y"). A selected
+  profile it cannot read is a refusal: there would be nowhere to come back to.
+- The name is one argv element (`--nickname=NAME`), never a shell line.
+- Unattended, a failure is a critical notification "Could not rename the
+  connection".
+
+**The profile lock.** `switch-account`, `exit-node` (setting one) and
+`rename-account` each hold `profile-<provider>.lock` in the cache directory
+while they run (`ctl::profile_lock`, a blocking `flock`). A switch or an exit
+node asked from any surface while a rename is away on another profile waits
+for it to come back instead of landing in between, where it would act on the
+wrong profile or be undone by the switch back
+([decision 0011](../decisions.md#0011-profile-changes-queue-on-a-lock-in-ctl)).
+Without a lock (no cache directory) the command still runs.
 
 ## The operator offer
 
@@ -61,5 +98,7 @@ spawns. The frontends call it `authorizeOperator`.
 
 - `crates/tailgauge-core/src/accounts.rs` (`parse_accounts`, `first_of`, `account_label`, `account_labels`, `AccountsResult`)
 - `crates/tailgauge-core/src/panel.rs` (`connections_section`), `crates/tailgauge-core/src/fmt.rs` (`is_profiles_access_denied`)
-- `crates/tailgauge/src/gather.rs` (`extras`, `connect`), `crates/tailgauge/src/ctl.rs` (`switch_account`, `authorize`), `crates/tailgauge-core/src/providers/mod.rs` (`Authorization`), `providers/tailscale.rs` and `providers/zerotier.rs` (`authorization`)
-- `crates/tailgauge-core/tests/fixtures/accounts.json`, `crates/tailgauge-core/tests/specification.rs` (`parse_accounts_finds_the_selected_profile`, `the_selected_account_is_the_current_row`)
+- `crates/tailgauge/src/gather.rs` (`extras`, `connect`), `crates/tailgauge/src/ctl.rs` (`switch_account`, `rename_account`, `rename_in_turn`, `profile_lock`, `authorize`), `crates/tailgauge-core/src/providers/mod.rs` (`Authorization`), `providers/tailscale.rs` and `providers/zerotier.rs` (`authorization`)
+- `crates/tailgauge-core/src/providers/tailscale.rs` (`rename_account`)
+- `crates/tailgauge-core/tests/fixtures/accounts.json`, `crates/tailgauge-core/tests/specification.rs` (`parse_accounts_finds_the_selected_profile`, `the_selected_account_is_the_current_row`, `every_connection_offers_a_rename_and_waits_on_it`, `only_a_provider_that_can_name_a_profile_is_asked_to`)
+- `crates/tailgauge/tests/e2e.rs` (`renaming_another_connection_switches_to_it_names_it_and_comes_back`, `a_rename_that_fails_still_comes_back_and_says_so`, `a_switch_asked_while_a_rename_is_away_waits_for_it_to_come_back`), `crates/tailgauge-core/tests/parity.rs` (`every_frontend_renames_a_connection_and_keeps_the_draft_across_a_redraw`)

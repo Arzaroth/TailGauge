@@ -161,6 +161,33 @@ on the controller.
 
 See [features/zerotier.md](features/zerotier.md).
 
+### 0011 Profile changes queue on a lock in ctl
+
+**Decision.** Renaming a Tailscale profile other than the selected one is
+`switch <id>`, `set --nickname`, `switch <selected>`, run in sequence by
+`ctl rename-account` with the switch back always run. `switch-account`,
+setting an exit node and `rename-account` hold one blocking lock per provider
+(`profile-<id>.lock` in the cache directory), so whichever comes second waits
+for the first to finish.
+
+**Why.** `tailscale set --nickname` reaches only the selected profile. A
+switch or an exit node landing between a rename's two switches acts on the
+profile the rename borrowed, or is undone by its switch back. Every surface
+runs these through `ctl`, so a lock there covers four frontends, two panels on
+two monitors and a key binding at once; queuing keeps the user's later
+request instead of dropping it.
+
+**Rejected.**
+- *Refuse in each frontend while a rename runs* (upstream Omarchy's guard):
+  four copies of one rule, blind to a rename started from another panel or a
+  key binding, and a click that does nothing.
+- *Refuse in `ctl` when the lock is held*: the user's switch is lost, and a
+  frontend has to say why.
+- *One `sh -c` line for the three steps*: the name would have to be quoted
+  into a shell line; as argv it never is.
+
+See [features/accounts.md](features/accounts.md).
+
 ## Exit nodes
 
 - **A Mullvad node is set by IP, a tailnet node by DNS name.** The CLI will not

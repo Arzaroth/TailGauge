@@ -38,12 +38,14 @@ exist.
 | `h` / Left / `a` | close the pane |
 | `.` | connect or disconnect without opening anything (tsui's key) |
 | `/` | type into the section's search field (`machineSearch`, `mullvadPicker`); Enter keeps, Esc clears |
+| `e` | rename the connection under the cursor, in an open pane, when its row carries `rename`: its line becomes the name, Enter renames, Esc leaves it ([accounts.md](accounts.md#renaming)) |
 | `r` | re-read now |
 | Esc | close the pane, quit when none is open |
 | `q`, Ctrl-C | quit |
 
 These are not the desktop letters: `s` and `d` move rather than send or copy,
-and `t`, `c`, `n` do nothing ([keyboard.md](keyboard.md)). Enter on a copy row
+and `t`, `c`, `n` do nothing ([keyboard.md](keyboard.md)); `e` is the one
+letter both share. Enter on a copy row
 copies its first copy option's value.
 
 ## How it runs
@@ -71,7 +73,7 @@ is a frontend-side mapping of row kind to scope that GNOME also keeps.
 
 ## Sources
 
-- `crates/tailgauge/src/tui.rs` (`run`, `worker`, `perform`, `App::key`, `App::menu`, `App::pane_rows`, `device_rows`, `exit_node_rows`, `grouped_by_owner`, `section_value`, `field_scope`, `TICK`, `SETTLE`)
+- `crates/tailgauge/src/tui.rs` (`run`, `worker`, `perform`, `App::key`, `App::start_rename`, `App::naming`, `App::menu`, `App::pane_rows`, `device_rows`, `exit_node_rows`, `grouped_by_owner`, `section_value`, `field_scope`, `TICK`, `SETTLE`)
 - `crates/tailgauge/src/tui/render.rs` (`draw`, `header`, `menu`, `pane`, `status_bar`, `WORDMARK`, `MENU_WIDTH`, `VALUE_COLUMN`)
 - Tests in `tui.rs`: `machines_are_grouped_under_the_person_who_owns_them`, `the_exit_nodes_pane_opens_with_the_way_out`, `escape_closes_the_pane_before_it_quits`, `a_pane_with_nothing_to_act_on_is_walked_over`, `copying_a_row_copies_the_value_and_not_the_word_unknown`
 - `CHANGELOG.md` (0.6.0)

@@ -1,6 +1,6 @@
 # Keyboard
 
-Driving the panel without a pointer: one traversal order from the binary, six
+Driving the panel without a pointer: one traversal order from the binary, seven
 single-letter actions shared by the three desktops, and an optional global
 connection-toggle key on GNOME. Plasma has none: its widget shortcut only opens
 the popup, and a custom command on `tailgauge ctl toggle` stands in. The TUI has its own keys ([tui.md](tui.md)).
@@ -15,6 +15,7 @@ the popup, and a custom command on `tailgauge ctl toggle` stands in. The TUI has
 | `n` | copy the name | a row with `copyOptions` |
 | `d` | copy the MagicDNS name | a row with `copyOptions` |
 | `s` | send files ([taildrop.md](taildrop.md)) | a row whose `actions` include `send` |
+| `e` | rename the connection ([accounts.md](accounts.md#renaming)) | a row whose `actions` include `rename` |
 
 Upper and lower case both work. Each frontend reads only what the row carries
 (`copyOptions`, `actions`), so whether a letter applies is the binary's
@@ -53,7 +54,11 @@ Search fields and their empty-result rows are not stops. Tests:
   `_onMenuKey` on the menu box handles only the letters, passes keys through
   when an editable `Clutter.Text` has focus, and resolves the row from the
   actor with key focus (`_focusedRow`). `c`/`n`/`d` close the menu after
-  copying; `s` closes it via the file chooser path.
+  copying; `s` closes it via the file chooser path; `e` leaves it open on the
+  rename entry.
+- **The rename editor** takes every key while it has focus (the Omarchy
+  catcher is `blocked`, Plasma's field accepts printable keys, GNOME passes
+  editable text through): Enter renames, Escape leaves the name as it was.
 - **Machine copy menus**: Plasma's is a native `QQC2.Menu`
   (`PanelRowView.qml`); Omarchy's popup takes `j`/`k`/arrows and Enter/Space
   itself; GNOME puts copy actions in the machine's submenu.
