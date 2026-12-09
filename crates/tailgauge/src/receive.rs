@@ -15,7 +15,7 @@ const STAGING: &str = ".tailgauge-taildrop";
 
 pub fn run(dir: &Path, once: bool) -> anyhow::Result<()> {
     let staging = dir.join(STAGING);
-    std::fs::create_dir_all(&staging)?;
+    make_staging(&staging)?;
 
     // Anything left staged by an interrupted run still deserves delivering.
     deliver(dir, &staging);
@@ -44,6 +44,15 @@ pub fn run(dir: &Path, once: bool) -> anyhow::Result<()> {
             return Ok(());
         }
     }
+}
+
+fn make_staging(staging: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(staging)?;
+    std::fs::set_permissions(staging, std::fs::Permissions::from_mode(0o700))
 }
 
 fn deliver(dir: &Path, staging: &Path) {
