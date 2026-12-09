@@ -48,10 +48,13 @@ pub fn run(dir: &Path, once: bool) -> anyhow::Result<()> {
 
 fn make_staging(staging: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
-    std::fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(staging)?;
+    if let Some(parent) = staging.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    match std::fs::DirBuilder::new().mode(0o700).create(staging) {
+        Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e),
+        _ => {}
+    }
     std::fs::set_permissions(staging, std::fs::Permissions::from_mode(0o700))
 }
 
