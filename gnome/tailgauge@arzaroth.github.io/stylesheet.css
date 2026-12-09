@@ -42,6 +42,17 @@
     opacity: 0.6;
 }
 
+.tailgauge-rename {
+    border-radius: 99px;
+    padding: 2px;
+    opacity: 0.6;
+}
+
+.tailgauge-rename:hover,
+.tailgauge-rename:focus {
+    opacity: 1;
+}
+
 .tailgauge-sublabel {
     font-size: 0.85em;
     opacity: 0.6;

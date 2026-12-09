@@ -34,6 +34,10 @@ type RowItem = PopupMenu.PopupBaseMenuItem & {
 
 type RowSection = PopupMenu.PopupMenuSection;
 
+// The connection being renamed and what has been typed so far, kept off the
+// menu so a rebuild that destroys the entry cannot take the draft with it.
+type Rename = {rowId: string; accountId: string; original: string; draft: string};
+
 // _getMenuItems() is typed for the shell's own uses; every item this panel puts
 // in a section is one of ours.
 function menuItems(owner: {_getMenuItems(): unknown[]}): RowItem[] {
@@ -287,6 +291,8 @@ class TailGaugeIndicator extends PanelMenu.Button {
     declare _machineQuery: string;
     declare _machineEntry: St.Entry | null;
     declare _mullvadEntry: St.Entry | null;
+    declare _rename: Rename | null;
+    declare _renameItem: PopupMenu.PopupBaseMenuItem | null;
     declare _sections: Map<string, {header: PopupMenu.PopupSeparatorMenuItem; section: RowSection}>;
     declare _panelIcon: InstanceType<typeof TailGaugeIcon>;
     declare _panelCount: St.Label;
@@ -329,6 +335,8 @@ class TailGaugeIndicator extends PanelMenu.Button {
         this._machineQuery = '';
         this._machineEntry = null;
         this._mullvadEntry = null;
+        this._rename = null;
+        this._renameItem = null;
         this._sections = new Map<string, {header: PopupMenu.PopupSeparatorMenuItem; section: RowSection}>();
 
         const panelBox = box(false, {style_class: 'panel-status-menu-box tailgauge-panel'});
@@ -364,6 +372,7 @@ class TailGaugeIndicator extends PanelMenu.Button {
                 this._stopPhrases();
                 this._machineEntry?.set_text('');
                 this._mullvadEntry?.set_text('');
+                this._cancelRename();
             }
         });
 
@@ -647,6 +656,7 @@ class TailGaugeIndicator extends PanelMenu.Button {
         // Both fields are about to be destroyed with the sections holding them.
         this._machineEntry = null;
         this._mullvadEntry = null;
+        this._renameItem = null;
         for (const section of panel.sections) {
             const slot = this._sections.get(section.id);
             if (!slot)
@@ -671,6 +681,8 @@ class TailGaugeIndicator extends PanelMenu.Button {
         if (!this._mullvadEntry)
             this._mullvadQuery = '';
         this._applySearch();
+        if (this._rename)
+            this._openRename();
     }
 
     _renderRow(row: Panel.PanelRow): RowItem {
@@ -685,14 +697,115 @@ class TailGaugeIndicator extends PanelMenu.Button {
         if (row.kind === 'machineSearch')
             return this._renderMachineSearch(row);
 
-        if (row.children.length > 0 || row.copyOptions.length > 0 || row.actions.length > 0)
+        if (row.children.length > 0 || row.copyOptions.length > 0 ||
+            row.actions.some(action => action.id !== 'rename'))
             return this._renderSubmenuRow(row);
 
         const item: RowItem & PopupMenu.PopupMenuItem = new PopupMenu.PopupMenuItem(row.label);
         this._decorate(item, row);
         item.setOrnament(row.current ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
         item.connect('activate', () => this._dispatch(item._row ?? row));
+        const rename = row.actions.find(action => action.id === 'rename');
+        if (rename) {
+            const button = new St.Button({
+                style_class: 'tailgauge-rename',
+                can_focus: true,
+                accessible_name: rename.label,
+                child: new St.Icon({icon_name: rename.icon, style_class: 'popup-menu-icon'}),
+                x_expand: true,
+                x_align: Clutter.ActorAlign.END,
+            });
+            button.connect('clicked', () => this._beginRename(item._row ?? row));
+            item.add_child(button);
+        }
         return item;
+    }
+
+    _beginRename(row: Panel.PanelRow): void {
+        if (!row.payload)
+            return;
+        this._cancelRename();
+        this._rename = {
+            rowId: row.id,
+            accountId: String(row.payload.id ?? ''),
+            original: row.label,
+            draft: row.label,
+        };
+        this._openRename();
+    }
+
+    // The row hides behind an entry in a row of its own: a menu item activates
+    // on a click anywhere inside it, which would switch to the profile being
+    // renamed.
+    _openRename(): void {
+        const rename = this._rename;
+        if (!rename)
+            return;
+        for (const {section} of this._sections.values()) {
+            const items = menuItems(section);
+            const at = items.findIndex(item => item._rowId === rename.rowId);
+            if (at === -1)
+                continue;
+            const editor = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+            const entry = new St.Entry({
+                style_class: 'tailgauge-search',
+                text: rename.draft,
+                can_focus: true,
+                x_expand: true,
+            });
+            entry.clutter_text.connect('text-changed', () => {
+                if (this._rename === rename)
+                    rename.draft = entry.get_text();
+            });
+            entry.clutter_text.connect('activate', () => this._finishRename());
+            entry.clutter_text.connect('key-press-event', (_actor, event: Clutter.Event) => {
+                if (event.get_key_symbol() !== Clutter.KEY_Escape)
+                    return Clutter.EVENT_PROPAGATE;
+                this._cancelRename();
+                return Clutter.EVENT_STOP;
+            });
+            editor.add_child(entry);
+            items[at].visible = false;
+            section.addMenuItem(editor, at + 1);
+            this._renameItem = editor;
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                if (this._renameItem === editor) {
+                    entry.grab_key_focus();
+                    entry.clutter_text.set_selection(0, -1);
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+            return;
+        }
+        this._rename = null;
+    }
+
+    _finishRename(): void {
+        const rename = this._rename;
+        if (!rename)
+            return;
+        const name = rename.draft.trim();
+        if (name !== '' && name !== rename.original)
+            this._service.renameAccount(rename.accountId, name);
+        this._cancelRename();
+    }
+
+    _cancelRename(): void {
+        const rename = this._rename;
+        this._rename = null;
+        const editor = this._renameItem;
+        this._renameItem = null;
+        if (!rename || !editor)
+            return;
+        for (const {section} of this._sections.values()) {
+            for (const item of menuItems(section)) {
+                if (item._rowId === rename.rowId) {
+                    item.visible = true;
+                    item.grab_key_focus();
+                }
+            }
+        }
+        editor.destroy();
     }
 
     _renderMachineSearch(row: Panel.PanelRow): RowItem {
@@ -887,6 +1000,12 @@ class TailGaugeIndicator extends PanelMenu.Button {
         const row = this._focusedRow();
         if (!row)
             return Clutter.EVENT_PROPAGATE;
+
+        if ((symbol === Clutter.KEY_e || symbol === Clutter.KEY_E) &&
+            row.actions.some(action => action.id === 'rename')) {
+            this._beginRename(row);
+            return Clutter.EVENT_STOP;
+        }
 
         const copyable = row.copyOptions.length > 0;
         if (copyable && (symbol === Clutter.KEY_c || symbol === Clutter.KEY_C))

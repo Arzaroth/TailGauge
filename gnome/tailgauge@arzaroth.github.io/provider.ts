@@ -69,6 +69,7 @@ export const ProviderService = GObject.registerClass({
     declare updating: boolean;
     declare version: string;
     declare switchingAccountId: string;
+    declare renamingAccountId: string;
     declare settingExitNodeId: string;
     declare selectingNetworkId: string;
     declare _uiState: Panel.Ui;
@@ -87,7 +88,7 @@ export const ProviderService = GObject.registerClass({
     }
 
     get busy(): boolean {
-        return ['action', 'switch', 'exitNode', 'network', 'operator']
+        return ['action', 'switch', 'rename', 'exitNode', 'network', 'operator']
             .some(kind => this._cancellables.has(kind));
     }
 
@@ -107,6 +108,7 @@ export const ProviderService = GObject.registerClass({
         this.updating = false;
         this.version = version;
         this.switchingAccountId = '';
+        this.renamingAccountId = '';
         this.settingExitNodeId = '';
         this.selectingNetworkId = '';
         this._uiState = {};
@@ -159,6 +161,7 @@ export const ProviderService = GObject.registerClass({
             actionStatus: this.actionStatus,
             lastError: this.lastError,
             switchingAccountId: this.switchingAccountId,
+            renamingAccountId: this.renamingAccountId,
             settingExitNodeId: this.settingExitNodeId,
             selectingNetworkId: this.selectingNetworkId,
             ...this.ui,
@@ -271,6 +274,8 @@ export const ProviderService = GObject.registerClass({
         return this._run(kind, argv, (status, _stdout, stderr) => {
             if (kind === 'switch')
                 this.switchingAccountId = '';
+            else if (kind === 'rename')
+                this.renamingAccountId = '';
             else if (kind === 'exitNode')
                 this.settingExitNodeId = '';
             else if (kind === 'network')
@@ -330,6 +335,15 @@ export const ProviderService = GObject.registerClass({
             return;
         if (this._ctl('switch', 'switch-account', [accountId]))
             this.switchingAccountId = accountId;
+    }
+
+    renameAccount(id: string, name: string): void {
+        const accountId = String(id ?? '');
+        const nickname = String(name ?? '').trim();
+        if (!this.installed || accountId === '' || nickname === '')
+            return;
+        if (this._ctl('rename', 'rename-account', [accountId, '--', nickname]))
+            this.renamingAccountId = accountId;
     }
 
     // The row's payload goes back as it came: which address a peer is reached

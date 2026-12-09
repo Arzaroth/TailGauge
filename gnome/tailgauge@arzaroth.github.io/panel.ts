@@ -123,6 +123,7 @@ export interface Ui {
     actionStatus?: string;
     lastError?: string;
     switchingAccountId?: string;
+    renamingAccountId?: string;
     settingExitNodeId?: string;
     selectingNetworkId?: string;
     phraseIndex?: number;
