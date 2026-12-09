@@ -112,4 +112,14 @@ pub struct PanelState {
     pub last_error: String,
     pub update: Option<UpdateInfo>,
     pub version: String,
+    /// Read for a panel that is not on screen: the bar and the header only, so
+    /// no machine, account or exit-node list was asked for.
+    pub light: bool,
+    /// The exit node the provider routes through, by the id its status names.
+    #[serde(rename = "exitNodeId")]
+    pub exit_node_id: String,
+    /// What the last full panel called that exit node, for a light one that
+    /// has no rows to read it from.
+    #[serde(rename = "exitNodeLabel")]
+    pub exit_node_label: String,
 }
