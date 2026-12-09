@@ -24,7 +24,7 @@ use crossterm::terminal::{
 };
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
-use tailgauge_core::panel::{Panel, PanelRow, panel_spec};
+use tailgauge_core::panel::{Panel, PanelRow, panel_row_has_action, panel_spec};
 use tailgauge_core::panel_state::PanelState;
 
 use crate::gather::{self, Ui};
@@ -111,6 +111,10 @@ struct Options {
 enum Act {
     Toggle,
     SwitchAccount(String),
+    RenameAccount {
+        id: String,
+        name: String,
+    },
     /// The node to route through, or "off" to stop. Never `None`: that is
     /// `ctl`'s query path, which prints the current node to stdout.
     SetExitNode(String),
@@ -196,6 +200,7 @@ fn perform(act: Act, provider_id: &str) -> Option<String> {
     let outcome = match act {
         Act::Toggle => crate::ctl::toggle(provider),
         Act::SwitchAccount(id) => crate::ctl::switch_account(provider, &id),
+        Act::RenameAccount { id, name } => crate::ctl::rename_account(provider, &id, &name),
         Act::SetExitNode(target) => crate::ctl::exit_node(provider, Some(target.as_str())),
         Act::SelectNetwork { id, join } => crate::ctl::select_network(provider, &id, join),
         Act::Authorize => crate::ctl::authorize(provider),
@@ -215,6 +220,13 @@ fn cache() -> std::path::PathBuf {
 // the app
 // ---------------------------------------------------------------------------
 
+pub(super) struct Rename {
+    pub(super) row_id: String,
+    account_id: String,
+    original: String,
+    pub(super) draft: String,
+}
+
 struct App {
     ui: Ui,
     options: Options,
@@ -227,6 +239,9 @@ struct App {
     /// Scope being typed into, and the query per scope.
     editing: Option<String>,
     queries: Vec<(String, String)>,
+    /// The connection being renamed, held by row id so a poll that redraws
+    /// the pane keeps what has been typed.
+    renaming: Option<Rename>,
     message: String,
     working: bool,
     /// Until the first gather lands there is nothing to say. The empty state
@@ -253,6 +268,7 @@ impl App {
             open: false,
             editing: None,
             queries: Vec::new(),
+            renaming: None,
             message: String::new(),
             working: false,
             landed: false,
@@ -353,6 +369,13 @@ impl App {
             .and_then(|id| self.pane_rows().iter().position(|r| r.id == id))
             .unwrap_or(self.row)
             .min(self.pane_rows().len().saturating_sub(1));
+        if self
+            .renaming
+            .as_ref()
+            .is_some_and(|rename| !self.rows().any(|r| r.id == rename.row_id))
+        {
+            self.renaming = None;
+        }
     }
 
     // ---- what is on screen ------------------------------------------------
@@ -664,6 +687,10 @@ impl App {
     // ---- keys -------------------------------------------------------------
 
     fn key(&mut self, key: KeyEvent, jobs: &Sender<Job>) {
+        if self.renaming.is_some() {
+            self.naming(key, jobs);
+            return;
+        }
         if self.editing.is_some() {
             self.typing(key, jobs);
             return;
@@ -697,6 +724,58 @@ impl App {
             KeyCode::Char('.') => self.toggle(jobs),
             KeyCode::Char('r') => self.ask(jobs),
             KeyCode::Char('/') => self.start_search(),
+            KeyCode::Char('e') => self.start_rename(),
+            _ => {}
+        }
+    }
+
+    /// Rename the connection under the cursor, starting from what it is
+    /// called now.
+    fn start_rename(&mut self) {
+        let Some(row) = self.current().filter(|_| self.open) else {
+            return;
+        };
+        if !panel_row_has_action(&row, "rename") {
+            return;
+        }
+        self.renaming = Some(Rename {
+            account_id: string_field(&row, "id"),
+            original: row.label.clone(),
+            draft: row.label,
+            row_id: row.id,
+        });
+    }
+
+    fn naming(&mut self, key: KeyEvent, jobs: &Sender<Job>) {
+        let Some(rename) = self.renaming.as_mut() else {
+            return;
+        };
+        match key.code {
+            KeyCode::Esc => self.renaming = None,
+            KeyCode::Enter => {
+                let Some(rename) = self.renaming.take() else {
+                    return;
+                };
+                let name = rename.draft.trim();
+                if name.is_empty() || name == rename.original {
+                    return;
+                }
+                self.working = true;
+                self.message.clear();
+                let _ = jobs.send(Job::Act(
+                    Act::RenameAccount {
+                        id: rename.account_id,
+                        name: name.to_string(),
+                    },
+                    self.ui.active_provider_id.clone(),
+                ));
+            }
+            KeyCode::Backspace => {
+                rename.draft.pop();
+            }
+            KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                rename.draft.push(c);
+            }
             _ => {}
         }
     }
