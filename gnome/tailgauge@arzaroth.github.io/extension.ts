@@ -730,7 +730,7 @@ class TailGaugeIndicator extends PanelMenu.Button {
         this._rename = {
             rowId: row.id,
             accountId: String(row.payload.id ?? ''),
-            original: row.label,
+            original: row.actions.find(action => action.id === 'rename')?.value ?? '',
             draft: row.label,
             fresh: true,
         };

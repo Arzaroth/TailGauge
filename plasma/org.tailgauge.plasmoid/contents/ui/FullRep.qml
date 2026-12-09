@@ -272,10 +272,17 @@ Item {
         else openCopyMenuFor(row.id)
     }
 
+    function renameValueOf(row) {
+        var actions = (row && row.actions) || []
+        for (var i = 0; i < actions.length; i++)
+            if (actions[i].id === "rename") return String(actions[i].value || "")
+        return ""
+    }
+
     function beginRename(row) {
         if (!row || !row.payload) return
-        renameOriginal = String(row.label || "")
-        renameDraft = renameOriginal
+        renameOriginal = renameValueOf(row)
+        renameDraft = String(row.label || "")
         renamingAccountId = String(row.payload.id || "")
         renamingRowId = String(row.id)
     }

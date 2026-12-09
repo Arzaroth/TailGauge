@@ -35,6 +35,11 @@ pub struct RowAction {
     pub label: String,
     pub icon: String,
     pub glyph: String,
+    /// What an action that edits the row compares a submission against: the
+    /// same text runs nothing. A rename's is the profile's own nickname, empty
+    /// when it has none, which is not always the label the editor starts from.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub value: String,
 }
 
 impl RowAction {
@@ -44,6 +49,14 @@ impl RowAction {
             label: label.into(),
             icon: icon.into(),
             glyph: glyph.into(),
+            value: String::new(),
+        }
+    }
+
+    fn valued(self, value: &str) -> Self {
+        RowAction {
+            value: value.into(),
+            ..self
         }
     }
 }
@@ -751,12 +764,10 @@ fn connections_section(state: &PanelState) -> PanelSection {
             busy: state.switching_account_id == account.id
                 || state.renaming_account_id == account.id,
             actions: if renamable {
-                vec![RowAction::new(
-                    "rename",
-                    "Rename",
-                    "document-edit-symbolic",
-                    "\u{f03eb}",
-                )]
+                vec![
+                    RowAction::new("rename", "Rename", "document-edit-symbolic", "\u{f03eb}")
+                        .valued(account.nickname.as_deref().unwrap_or_default()),
+                ]
             } else {
                 Vec::new()
             },

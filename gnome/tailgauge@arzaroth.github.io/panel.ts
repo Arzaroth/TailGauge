@@ -15,6 +15,7 @@ export interface RowAction {
     label: string;
     icon: string;
     glyph: string;
+    value?: string;
 }
 
 export interface PanelRow {

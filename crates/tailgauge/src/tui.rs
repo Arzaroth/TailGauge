@@ -741,7 +741,12 @@ impl App {
         }
         self.renaming = Some(Rename {
             account_id: string_field(&row, "id"),
-            original: row.label.clone(),
+            original: row
+                .actions
+                .iter()
+                .find(|a| a.id == "rename")
+                .map(|a| a.value.clone())
+                .unwrap_or_default(),
             draft: row.label,
             row_id: row.id,
         });
@@ -1495,6 +1500,7 @@ mod tests {
                     label: "Rename".into(),
                     icon: String::new(),
                     glyph: String::new(),
+                    value: label.into(),
                 }]
             } else {
                 Vec::new()
