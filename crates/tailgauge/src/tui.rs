@@ -24,7 +24,7 @@ use crossterm::terminal::{
 };
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
-use tailgauge_core::panel::{Panel, PanelRow, panel_row_has_action, panel_spec};
+use tailgauge_core::panel::{FEATURES, Panel, PanelRow, panel_row_has_action, panel_spec};
 use tailgauge_core::panel_state::PanelState;
 
 use crate::gather::{self, Ui};
@@ -256,6 +256,7 @@ impl App {
     fn new() -> Self {
         let ui = Ui {
             version: env!("CARGO_PKG_VERSION").into(),
+            features: FEATURES.iter().map(|f| f.to_string()).collect(),
             ..Ui::default()
         };
         let options = Options::default();

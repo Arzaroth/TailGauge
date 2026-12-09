@@ -1286,6 +1286,7 @@ fn every_connection_offers_a_rename_and_waits_on_it() {
         .expect("a second account");
     let renaming = PanelState {
         renaming_account_id: personal_id.clone(),
+        features: vec![core::panel::FEATURE_RENAME.into()],
         ..state()
     };
     let panel = resolve(&renaming);

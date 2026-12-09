@@ -223,6 +223,7 @@ Item {
             lastError: root.lastError,
             switchingAccountId: root.switchingAccountId,
             renamingAccountId: root.renamingAccountId,
+            features: ["rename"],
             settingExitNodeId: root.settingExitNodeId,
             selectingNetworkId: root.selectingNetworkId
         }

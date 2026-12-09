@@ -12,6 +12,17 @@ use crate::panel_state::PanelState;
 use crate::peer::Peer;
 use crate::providers::{self, Capability};
 
+/// A frontend that sends this in `--ui`'s `features` is offered a rename on
+/// each connection. Desktop frontends update apart from the binary, and one
+/// from 0.11.0 misdraws a row action it does not know: GNOME turned the row
+/// into a submenu that no longer switched, Plasma and Omarchy opened a copy
+/// menu.
+pub const FEATURE_RENAME: &str = "rename";
+
+/// Every feature this build's panel offers, which is what the TUI, built with
+/// it, asks for.
+pub const FEATURES: &[&str] = &[FEATURE_RENAME];
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CopyOption {
     pub kind: String,
@@ -714,7 +725,8 @@ fn connections_section(state: &PanelState) -> PanelSection {
             ..PanelRow::default()
         });
     }
-    let renamable = providers::provider_supports(state, Capability::RenameAccounts);
+    let renamable = providers::provider_supports(state, Capability::RenameAccounts)
+        && state.features.iter().any(|f| f == FEATURE_RENAME);
     let labels = crate::accounts::account_labels(&state.accounts);
     for (account, label) in state.accounts.iter().zip(labels) {
         let selected = account.selected == Some(true);

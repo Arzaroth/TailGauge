@@ -124,6 +124,7 @@ export interface Ui {
     lastError?: string;
     switchingAccountId?: string;
     renamingAccountId?: string;
+    features?: string[];
     settingExitNodeId?: string;
     selectingNetworkId?: string;
     phraseIndex?: number;

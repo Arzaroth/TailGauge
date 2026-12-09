@@ -162,6 +162,7 @@ export const ProviderService = GObject.registerClass({
             lastError: this.lastError,
             switchingAccountId: this.switchingAccountId,
             renamingAccountId: this.renamingAccountId,
+            features: ['rename'],
             settingExitNodeId: this.settingExitNodeId,
             selectingNetworkId: this.selectingNetworkId,
             ...this.ui,
