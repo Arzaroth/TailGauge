@@ -758,6 +758,10 @@ impl App {
         };
         match key.code {
             KeyCode::Esc => self.renaming = None,
+            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.renaming = None;
+                self.quit = true;
+            }
             KeyCode::Enter => {
                 let Some(rename) = self.renaming.take() else {
                     return;
@@ -1598,6 +1602,20 @@ mod tests {
             }
             _ => panic!("the label was not pinned"),
         }
+    }
+
+    #[test]
+    fn ctrl_c_leaves_while_a_name_is_being_typed() {
+        let (jobs, rx) = channel();
+        let mut app = connections(vec![connection("bbbb", "work", true)]);
+        press(&mut app, &jobs, "e");
+        app.key(
+            KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL),
+            &jobs,
+        );
+        assert!(app.quit);
+        assert!(app.renaming.is_none());
+        assert!(rx.try_recv().is_err(), "nothing was renamed on the way out");
     }
 
     #[test]
