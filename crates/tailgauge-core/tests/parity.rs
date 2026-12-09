@@ -270,7 +270,7 @@ fn no_qml_frontend_rebuilds_its_rows_just_to_redraw_them() {
             "{name} hands the sections array to a Repeater"
         );
         assert!(
-            source.contains(".modelData.rows.length : 0"),
+            source.contains(".modelData.rows.length : 0") || source.contains(".listStart : 0"),
             "{name} hands rows to a Repeater"
         );
         assert!(

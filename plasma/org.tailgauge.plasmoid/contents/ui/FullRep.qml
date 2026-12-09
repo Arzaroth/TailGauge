@@ -329,6 +329,32 @@ Item {
         rowItems = items
     }
 
+    // The views that build only the rows on screen, asked to bring one there
+    // when the cursor reaches a row they have not built.
+    property var rowLists: []
+
+    function registerList(view, claim) {
+        var lists = rowLists.filter(function (other) { return other !== view })
+        if (claim) lists.push(view)
+        rowLists = lists
+    }
+
+    function listStart(section) {
+        if (!section) return 0
+        var rows = section.rows
+        for (var i = 0; i < rows.length; i++)
+            if (rows[i].searchScope === "machines" && rows[i].searchKey !== "") return i
+        return rows.length
+    }
+
+    function listRows(section, start) {
+        var out = []
+        if (!section) return out
+        for (var i = start; i < section.rows.length; i++)
+            if (searchMatches(section.rows[i])) out.push(i)
+        return out
+    }
+
     function openCopyMenuFor(id) {
         var item = rowItems[id]
         if (item && item.openCopyMenu) item.openCopyMenu()
@@ -339,9 +365,17 @@ Item {
         cursorIndex = navIndexOf(id)
     }
 
-    function scrollCursorIntoView() {
+    function scrollCursorIntoView(revealed) {
         var item = rowItems[cursorRowId()]
-        if (!item) return
+        if (!item) {
+            if (revealed) return
+            for (var l = 0; l < rowLists.length; l++) {
+                if (!rowLists[l].reveal(cursorRowId())) continue
+                Qt.callLater(function () { full.scrollCursorIntoView(true) })
+                return
+            }
+            return
+        }
         Qt.callLater(function () {
             var flick = scroll.contentItem
             if (!flick || !item) return
@@ -719,6 +753,10 @@ Item {
                     id: sectionView
                     required property int index
                     readonly property var modelData: full.panel.sections[sectionView.index]
+                    readonly property int listStart: full.listStart(modelData)
+                    // Indices of the listed rows the query leaves, so the
+                    // view's count only moves when that set does.
+                    readonly property var listRows: full.listRows(modelData, listStart)
 
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
@@ -746,7 +784,7 @@ Item {
                     }
 
                     Repeater {
-                        model: sectionView.modelData ? sectionView.modelData.rows.length : 0
+                        model: sectionView.modelData ? sectionView.listStart : 0
 
                         RowGroup {
                             required property int index
@@ -754,6 +792,40 @@ Item {
                             // delegate goes, so every reader takes null.
                             modelData: sectionView.modelData
                                 ? (sectionView.modelData.rows[index] || null) : null
+                        }
+                    }
+
+                    // The machines, in a view that only builds the rows it
+                    // shows: a tailnet of thousands was thousands of rows.
+                    ListView {
+                        id: rowList
+                        visible: count > 0
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(contentHeight, Kirigami.Units.gridUnit * 20)
+                        clip: true
+                        interactive: contentHeight > height
+                        boundsBehavior: Flickable.StopAtBounds
+                        spacing: Kirigami.Units.smallSpacing
+                        model: sectionView.listRows.length
+                        QQC2.ScrollBar.vertical: QQC2.ScrollBar { policy: QQC2.ScrollBar.AsNeeded }
+
+                        function reveal(id) {
+                            var rows = sectionView.modelData ? sectionView.modelData.rows : []
+                            for (var i = 0; i < sectionView.listRows.length; i++) {
+                                if (rows[sectionView.listRows[i]].id !== id) continue
+                                positionViewAtIndex(i, ListView.Contain)
+                                return true
+                            }
+                            return false
+                        }
+                        Component.onCompleted: full.registerList(rowList, true)
+                        Component.onDestruction: full.registerList(rowList, false)
+
+                        delegate: RowGroup {
+                            required property int index
+                            width: rowList.width
+                            modelData: sectionView.modelData
+                                ? (sectionView.modelData.rows[sectionView.listRows[index]] || null) : null
                         }
                     }
                 }
