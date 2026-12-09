@@ -357,6 +357,11 @@ fn every_frontend_renames_a_connection_and_keeps_the_draft_across_a_redraw() {
         let source = repo_file(panel);
         assert!(source.contains(action), "{name} offers no rename");
         assert!(
+            source.contains(r#"=== "rename") return String(actions[i].value || "")"#)
+                || source.contains("action.id === 'rename')?.value ?? ''"),
+            "{name} decides for itself what counts as an unchanged name"
+        );
+        assert!(
             source.contains(draft),
             "{name} keeps the draft in the field, where a redraw loses it"
         );

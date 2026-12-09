@@ -1337,6 +1337,34 @@ fn a_frontend_that_does_not_ask_for_a_rename_gets_the_rows_0_11_0_drew() {
 }
 
 #[test]
+fn a_rename_compares_against_the_profiles_own_nickname_rather_than_its_label() {
+    let one_login = core::parse_accounts(&fixture("accounts-one-login.json"));
+    let mut accounts = one_login.accounts;
+    accounts[1].nickname = None;
+    let panel = resolve(&PanelState {
+        accounts,
+        selected_account_id: one_login.selected_account_id,
+        features: vec![core::panel::FEATURE_RENAME.into()],
+        ..state()
+    });
+    let renames: Vec<(&str, &str)> = rows_of(&panel, "connections")
+        .iter()
+        .filter(|r| r.kind == "account")
+        .map(|r| (r.label.as_str(), r.actions[0].value.as_str()))
+        .collect();
+    assert_eq!(
+        renames,
+        [("example.com", "ada@example.com"), ("lab.example.com", "")],
+        "the label on display is a name the user can still pin"
+    );
+    let row = serde_json::to_value(&rows_of(&panel, "connections")[1]).expect("a row");
+    assert!(
+        row["actions"][0].get("value").is_none(),
+        "no nickname is no value: {row}"
+    );
+}
+
+#[test]
 fn only_a_provider_that_can_name_a_profile_is_asked_to() {
     for provider in core::providers::PROVIDERS {
         assert_eq!(

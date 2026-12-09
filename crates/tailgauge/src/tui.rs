@@ -1584,6 +1584,23 @@ mod tests {
     }
 
     #[test]
+    fn the_name_on_display_can_be_pinned_when_the_profile_has_none_of_its_own() {
+        let (jobs, rx) = channel();
+        let mut row = connection("bbbb", "example.com", true);
+        row.actions[0].value = String::new();
+        let mut app = connections(vec![row]);
+        press(&mut app, &jobs, "e");
+        special(&mut app, &jobs, KeyCode::Enter);
+        match rx.try_recv() {
+            Ok(Job::Act(Act::RenameAccount { id, name }, _)) => {
+                assert_eq!(id, "bbbb");
+                assert_eq!(name, "example.com");
+            }
+            _ => panic!("the label was not pinned"),
+        }
+    }
+
+    #[test]
     fn only_a_row_that_offers_a_rename_is_renamed() {
         let (jobs, _rx) = channel();
         let mut app = connections(vec![connection("bbbb", "work", false)]);
