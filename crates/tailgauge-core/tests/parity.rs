@@ -534,13 +534,13 @@ fn no_frontend_builds_a_row_for_every_machine_up_front() {
 }
 
 /// The tooltip's exit node is read off the bar, which a light panel still
-/// carries; the exit-node rows it was read from before are not in one.
+/// carries and the exit-node rows do not; the rows are only for a binary older
+/// than the widget, which never sends a light panel or the bar's name.
 #[test]
 fn the_plasma_tooltip_names_the_exit_node_from_the_bar() {
     let main = repo_file("plasma/org.tailgauge.plasmoid/contents/ui/main.qml");
-    assert!(main.contains("barState.exitNode"));
     assert!(
-        !main.contains("\"exitNodes\""),
+        main.contains("root.barState.exitNode !== undefined ? root.barState.exitNode :"),
         "the tooltip reads a section a closed panel does not fill"
     );
 }

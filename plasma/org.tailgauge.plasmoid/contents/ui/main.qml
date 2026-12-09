@@ -53,9 +53,22 @@ PlasmoidItem {
         var lines = root.barState.tooltip.slice()
         if (service.lastError !== "") lines.push(service.lastError)
         if (!service.installed || !service.active) return lines.join("\n")
-        var exit = root.barState.exitNode || ""
+        var exit = root.barState.exitNode !== undefined ? root.barState.exitNode : currentExitNodeRow()
         if (exit !== "") lines.push(i18n("Exit node: %1", exit))
         return lines.join("\n")
+    }
+
+    // A binary older than the widget sends no exitNode on the bar: its panel
+    // is never light, so the exit-node rows are there to read it from.
+    function currentExitNodeRow() {
+        var sections = service.panel.sections
+        for (var s = 0; s < sections.length; s++) {
+            if (sections[s].id !== "exitNodes") continue
+            var rows = sections[s].rows
+            for (var i = 0; i < rows.length; i++)
+                if (rows[i].kind === "exitNode" && rows[i].current) return String(rows[i].label)
+        }
+        return ""
     }
 
     // The switcher section is the drivable providers, in order, so the next one
