@@ -96,21 +96,39 @@ pub fn parse_accounts(raw: &str) -> AccountsResult {
     }
 }
 
-/// Every account's label, with a label two of them share replaced by the
-/// login, so profiles of different people on one tailnet still read apart.
+/// Every account's label. A label two accounts share is lengthened, only for
+/// the accounts that share it, until none does: the login, then the label
+/// with the login, then the label with the id.
 pub fn account_labels(accounts: &[Account]) -> Vec<String> {
-    let labels: Vec<String> = accounts.iter().map(account_label).collect();
-    labels
+    let ladders: Vec<Vec<String>> = accounts
         .iter()
-        .zip(accounts)
-        .map(|(label, account)| {
-            let shared = labels.iter().filter(|other| *other == label).count() > 1;
-            match account.account.as_deref() {
-                Some(login) if shared && !login.is_empty() => login.to_string(),
-                _ => label.clone(),
+        .map(|account| {
+            let label = account_label(account);
+            let login = account.account.clone().unwrap_or_default();
+            let mut rungs = vec![label.clone()];
+            if !login.is_empty() {
+                rungs.push(login.clone());
+                rungs.push(format!("{label} ({login})"));
             }
+            rungs.push(format!("{label} ({})", account.id));
+            rungs
         })
-        .collect()
+        .collect();
+    let mut rung = vec![0; accounts.len()];
+    loop {
+        let labels: Vec<&String> = ladders.iter().zip(&rung).map(|(l, &r)| &l[r]).collect();
+        let mut moved = false;
+        for (i, label) in labels.iter().enumerate() {
+            let shared = labels.iter().filter(|other| *other == label).count() > 1;
+            if shared && rung[i] + 1 < ladders[i].len() {
+                rung[i] += 1;
+                moved = true;
+            }
+        }
+        if !moved {
+            return labels.into_iter().cloned().collect();
+        }
+    }
 }
 
 /// What to call an account, in the order a person would recognise it.
