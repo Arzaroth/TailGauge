@@ -147,23 +147,30 @@ Item {
         }
     }
 
+    // The answer last drawn: the same one draws the same panel, and a tailnet
+    // of thousands is megabytes to parse for nothing.
+    property string _drawn: ""
+
     function _land(exitCode, stdout, stderr) {
         if (exitCode !== 0) {
             root.lastError = stderr.trim() || "The panel could not be read"
             return
         }
-        var next = null
-        try {
-            next = JSON.parse(stdout)
-        } catch (e) {
-            root.lastError = "The panel could not be read"
-            return
+        var next = root.panel
+        if (stdout !== root._drawn) {
+            try {
+                next = JSON.parse(stdout)
+            } catch (e) {
+                root.lastError = "The panel could not be read"
+                return
+            }
+            if (!next || !next.header) return
+            // Asked while the popup was closed, so it lists nothing; the open
+            // popup's own ask is queued behind it.
+            if (next.light && root.attentive) return
+            root.panel = next
+            root._drawn = stdout
         }
-        if (!next || !next.header) return
-        // Asked while the popup was closed, so it lists nothing; the open
-        // popup's own ask is queued behind it.
-        if (next.light && root.attentive) return
-        root.panel = next
         // The daemon caught up with the click, so stop overriding it.
         if (root._desired !== -1 && next.header.toggleChecked === (root._desired === 1))
             root._desired = -1
@@ -292,6 +299,7 @@ Item {
         for (var field in panel) next[field] = panel[field]
         next.header = header
         panel = next
+        _drawn = ""
     }
 
     function toggleTailscale() {
@@ -375,6 +383,7 @@ Item {
         activeProviderId = id
         // The panel belongs to the old provider until the next answer arrives.
         panel = _empty
+        _drawn = ""
         providerChanged(id)
         refresh()
     }
