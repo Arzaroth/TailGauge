@@ -720,8 +720,102 @@ mod tests {
             "NetBird has no user to authorize"
         );
         assert_eq!(
+            why(rename_account(netbird(), "acct-1", "work")),
+            "NetBird has no profiles to rename"
+        );
+        assert_eq!(
             why(select_network(tailscale(), "net-1", true)),
             "Tailscale has no networks"
+        );
+    }
+
+    /// Runs a rename against a fake that records each argv and fails the ones
+    /// named, and answers what it ran and what was reported.
+    fn rename_with(
+        account_id: &str,
+        selected: &str,
+        failing: &[&str],
+    ) -> (Vec<String>, Result<(), String>) {
+        let set = tailscale()
+            .backend
+            .rename_account("Home lab")
+            .expect("tailscale names a profile");
+        let mut ran = Vec::new();
+        let outcome = rename_in_turn(tailscale(), account_id, selected, &set, &mut |argv| {
+            let line = argv.join(" ");
+            let ok = !failing.contains(&line.as_str());
+            ran.push(line);
+            ok
+        });
+        (ran, outcome)
+    }
+
+    #[test]
+    fn the_selected_profile_is_named_where_it_stands() {
+        let (ran, outcome) = rename_with("aaaa", "aaaa", &[]);
+        assert_eq!(ran, ["tailscale set --nickname=Home lab"]);
+        assert_eq!(outcome, Ok(()));
+    }
+
+    #[test]
+    fn another_profile_is_switched_to_named_and_switched_away_from() {
+        let (ran, outcome) = rename_with("bbbb", "aaaa", &[]);
+        assert_eq!(
+            ran,
+            [
+                "tailscale switch bbbb",
+                "tailscale set --nickname=Home lab",
+                "tailscale switch aaaa"
+            ]
+        );
+        assert_eq!(outcome, Ok(()));
+    }
+
+    #[test]
+    fn a_failed_rename_still_switches_back_and_says_the_rename_failed() {
+        let (ran, outcome) = rename_with("bbbb", "aaaa", &["tailscale set --nickname=Home lab"]);
+        assert_eq!(
+            ran.last().map(String::as_str),
+            Some("tailscale switch aaaa")
+        );
+        assert_eq!(outcome, Err("could not rename bbbb".into()));
+
+        let (ran, outcome) = rename_with("bbbb", "aaaa", &["tailscale switch bbbb"]);
+        assert_eq!(
+            ran,
+            ["tailscale switch bbbb", "tailscale switch aaaa"],
+            "nothing is named on a profile that was not reached"
+        );
+        assert_eq!(outcome, Err("could not switch to bbbb to rename it".into()));
+    }
+
+    #[test]
+    fn a_profile_left_behind_is_reported_even_when_the_name_was_set() {
+        let (_, outcome) = rename_with("bbbb", "aaaa", &["tailscale switch aaaa"]);
+        assert_eq!(
+            outcome,
+            Err("renamed bbbb, but could not switch back to aaaa".into())
+        );
+    }
+
+    #[test]
+    fn a_rename_that_cannot_tell_where_to_come_back_to_changes_nothing() {
+        let (ran, outcome) = rename_with("bbbb", "", &[]);
+        assert!(ran.is_empty(), "{ran:?}");
+        assert!(outcome.is_err());
+    }
+
+    #[test]
+    fn a_blank_name_is_refused_before_anything_runs() {
+        for blank in ["", "   ", "\t\n"] {
+            assert_eq!(
+                why(rename_account(tailscale(), "aaaa", blank)),
+                "aaaa needs a name that is not blank"
+            );
+        }
+        assert_eq!(
+            why(rename_account(tailscale(), "", "work")),
+            "no profile to rename"
         );
     }
 }

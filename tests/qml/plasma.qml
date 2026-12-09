@@ -78,6 +78,26 @@ Item {
             }
             service.activeProviderId = ""
 
+            // A rename hands the name over after --, as one argument whatever
+            // it holds, says which row is in flight, and lets go when it ends.
+            settle(panelJson)
+            Registry.clear()
+            service.renameAccount("bbbb", "   ")
+            check.equal("a blank name runs nothing", Registry.find("rename-account"), null)
+            service.renameAccount("bbbb", " it's; $(touch pwned) ")
+            var renaming = Registry.find("rename-account")
+            check.ok("the rename went out", renaming !== null)
+            if (renaming) {
+                var script = check.unquote(renaming.commandLine.substring("sh -c ".length))
+                check.ok("the trimmed name follows -- as one quoted argument",
+                         script.indexOf("'rename-account' 'bbbb' '--' 'it'\\''s; $(touch pwned)'") !== -1)
+                check.equal("the row is in flight", service.renamingAccountId, "bbbb")
+                check.equal("and the binary is told so", service._ui().renamingAccountId, "bbbb")
+                check.ok("it is work the user asked for", service.busy)
+                renaming.answer("", "", 0)
+                check.equal("the row lets go when it ends", service.renamingAccountId, "")
+            }
+
             // Output that is not a panel is reported, not drawn.
             settle(panelJson)
             Registry.clear()

@@ -1468,4 +1468,119 @@ mod tests {
         app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE), &jobs);
         assert!(app.quit);
     }
+
+    fn connections(rows: Vec<PanelRow>) -> App {
+        let mut app = app_with(Vec::new());
+        app.panel.sections = vec![tailgauge_core::panel::PanelSection {
+            id: "connections".into(),
+            title: "Connections".into(),
+            visible: true,
+            empty: String::new(),
+            rows,
+        }];
+        app.open = true;
+        app
+    }
+
+    fn connection(id: &str, label: &str, renamable: bool) -> PanelRow {
+        PanelRow {
+            id: format!("account:{id}"),
+            kind: "account".into(),
+            label: label.into(),
+            action: "switchAccount".into(),
+            actions: if renamable {
+                vec![tailgauge_core::panel::RowAction {
+                    id: "rename".into(),
+                    label: "Rename".into(),
+                    icon: String::new(),
+                    glyph: String::new(),
+                }]
+            } else {
+                Vec::new()
+            },
+            payload: serde_json::json!({ "id": id }),
+            ..PanelRow::default()
+        }
+    }
+
+    fn press(app: &mut App, jobs: &Sender<Job>, keys: &str) {
+        for c in keys.chars() {
+            app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE), jobs);
+        }
+    }
+
+    fn special(app: &mut App, jobs: &Sender<Job>, code: KeyCode) {
+        app.key(KeyEvent::new(code, KeyModifiers::NONE), jobs);
+    }
+
+    #[test]
+    fn a_connection_is_renamed_from_what_it_is_called_now() {
+        let (jobs, rx) = channel();
+        let mut app = connections(vec![connection("bbbb", "work", true)]);
+        press(&mut app, &jobs, "e");
+        assert_eq!(
+            app.renaming.as_ref().map(|r| r.draft.as_str()),
+            Some("work")
+        );
+
+        for _ in 0.."work".len() {
+            special(&mut app, &jobs, KeyCode::Backspace);
+        }
+        press(&mut app, &jobs, " home lab ");
+        special(&mut app, &jobs, KeyCode::Enter);
+
+        assert!(app.renaming.is_none());
+        match rx.try_recv() {
+            Ok(Job::Act(Act::RenameAccount { id, name }, _)) => {
+                assert_eq!(id, "bbbb");
+                assert_eq!(name, "home lab");
+            }
+            _ => panic!("nothing was renamed"),
+        }
+    }
+
+    #[test]
+    fn letters_typed_into_a_name_are_not_shortcuts() {
+        let (jobs, rx) = channel();
+        let mut app = connections(vec![connection("bbbb", "work", true)]);
+        press(&mut app, &jobs, "e");
+        press(&mut app, &jobs, "q.r/");
+        assert!(!app.quit);
+        assert!(rx.try_recv().is_err(), "nothing ran while typing");
+        assert_eq!(
+            app.renaming.as_ref().map(|r| r.draft.as_str()),
+            Some("workq.r/")
+        );
+    }
+
+    #[test]
+    fn escape_or_an_unchanged_or_blank_name_renames_nothing() {
+        let (jobs, rx) = channel();
+        let mut app = connections(vec![connection("bbbb", "work", true)]);
+
+        press(&mut app, &jobs, "ex");
+        special(&mut app, &jobs, KeyCode::Esc);
+        assert!(app.renaming.is_none());
+        assert!(app.open, "escape leaves the name, not the pane");
+
+        press(&mut app, &jobs, "e");
+        special(&mut app, &jobs, KeyCode::Enter);
+
+        press(&mut app, &jobs, "e");
+        for _ in 0.."work".len() {
+            special(&mut app, &jobs, KeyCode::Backspace);
+        }
+        press(&mut app, &jobs, "  ");
+        special(&mut app, &jobs, KeyCode::Enter);
+
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn only_a_row_that_offers_a_rename_is_renamed() {
+        let (jobs, _rx) = channel();
+        let mut app = connections(vec![connection("bbbb", "work", false)]);
+        press(&mut app, &jobs, "e");
+        assert!(app.renaming.is_none());
+    }
 }

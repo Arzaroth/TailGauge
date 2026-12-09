@@ -1277,6 +1277,51 @@ fn a_busy_row_reports_which_command_it_is_waiting_on() {
 }
 
 #[test]
+fn every_connection_offers_a_rename_and_waits_on_it() {
+    let personal_id = ACCOUNTS
+        .accounts
+        .iter()
+        .find(|a| a.selected != Some(true))
+        .map(|a| a.id.clone())
+        .expect("a second account");
+    let renaming = PanelState {
+        renaming_account_id: personal_id.clone(),
+        ..state()
+    };
+    let panel = resolve(&renaming);
+    let accounts: Vec<_> = rows_of(&panel, "connections")
+        .iter()
+        .filter(|r| r.kind == "account")
+        .collect();
+    assert_eq!(accounts.len(), ACCOUNTS.accounts.len());
+    for r in accounts {
+        assert!(core::panel::panel_row_has_action(r, "rename"), "{}", r.id);
+        assert_eq!(r.actions[0].label, "Rename");
+        assert_eq!(r.busy, r.id == format!("account:{personal_id}"), "{}", r.id);
+    }
+}
+
+#[test]
+fn only_a_provider_that_can_name_a_profile_is_asked_to() {
+    for provider in core::providers::PROVIDERS {
+        assert_eq!(
+            provider.backend.rename_account("work").is_some(),
+            provider.capabilities.accounts,
+            "{}",
+            provider.id
+        );
+    }
+    let argv = core::providers::provider_by_id("tailscale")
+        .and_then(|p| p.backend.rename_account("it's; $(work)"))
+        .expect("tailscale names a profile");
+    assert_eq!(
+        argv,
+        ["tailscale", "set", "--nickname=it's; $(work)"],
+        "the name is one argument, never a line for a shell"
+    );
+}
+
+#[test]
 fn the_update_section_is_hidden_until_there_is_an_update() {
     let panel = resolve(&state());
     let update = section(&panel, "update");

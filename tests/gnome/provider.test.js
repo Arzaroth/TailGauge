@@ -197,6 +197,22 @@ test('a command that failed says why, and clears what it was waiting on', () => 
     assert.equal(svc.actionStatus, '');
 });
 
+test('a rename hands the name over after --, and says which row waits on it', () => {
+    const {svc} = service();
+    svc.renameAccount('bbbb', '   ');
+    assert.equal(Gio.__find('rename-account'), null, 'a blank name runs nothing');
+
+    svc.renameAccount('bbbb', ' -home lab ');
+    const proc = Gio.__find('rename-account');
+    assert.deepEqual(proc.real.slice(-4), ['rename-account', 'bbbb', '--', '-home lab']);
+    assert.equal(svc.renamingAccountId, 'bbbb');
+    assert.equal(svc.busy, true, 'it is work the user asked for');
+    assert.equal(svc._ui().renamingAccountId, 'bbbb', 'and the binary is told so');
+    proc.answer('', 'tailgauge: could not rename bbbb', 1);
+    assert.equal(svc.renamingAccountId, '', 'the row stops saying it is busy');
+    assert.equal(svc.lastError, 'tailgauge: could not rename bbbb');
+});
+
 test('a command that worked clears the error it might have set', () => {
     const {svc} = service();
     svc.lastError = 'something earlier';

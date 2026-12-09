@@ -301,6 +301,68 @@ fn every_frontend_keeps_its_search_field_across_a_redraw() {
     assert!(gnome.contains("signature !== this._signature"));
 }
 
+/// A connection is renamed through `ctl rename-account`, whose name follows
+/// `--` so one starting with a dash is not read as a flag, and the editor
+/// reads its text from a draft held above the row: a poll redraws the row,
+/// and a draft held in it went with it.
+#[test]
+fn every_frontend_renames_a_connection_and_keeps_the_draft_across_a_redraw() {
+    for (name, service, call) in [
+        (
+            "plasma",
+            "plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml",
+            r#""rename-account", [accountId, "--", nickname]"#,
+        ),
+        (
+            "omarchy",
+            "omarchy/arzaroth.tailgauge/Service.qml",
+            r#""rename-account", [accountId, "--", nickname]"#,
+        ),
+        (
+            "gnome",
+            "gnome/tailgauge@arzaroth.github.io/provider.ts",
+            "'rename-account', [accountId, '--', nickname]",
+        ),
+        (
+            "tui",
+            "crates/tailgauge/src/tui.rs",
+            "crate::ctl::rename_account(provider, &id, &name)",
+        ),
+    ] {
+        assert!(
+            repo_file(service).contains(call),
+            "{name} does not rename through ctl with the name after --"
+        );
+    }
+    for (name, panel, action, draft) in [
+        (
+            "plasma",
+            "plasma/org.tailgauge.plasmoid/contents/ui/FullRep.qml",
+            r#"actionId === "rename""#,
+            "text: rowGroup.isRenaming ? full.renameDraft",
+        ),
+        (
+            "omarchy",
+            "omarchy/arzaroth.tailgauge/Panel.qml",
+            r#"actionId === "rename""#,
+            "text: rowGroup.isRenaming ? root.renameDraft",
+        ),
+        (
+            "gnome",
+            "gnome/tailgauge@arzaroth.github.io/extension.ts",
+            "action.id === 'rename'",
+            "text: rename.draft",
+        ),
+    ] {
+        let source = repo_file(panel);
+        assert!(source.contains(action), "{name} offers no rename");
+        assert!(
+            source.contains(draft),
+            "{name} keeps the draft in the field, where a redraw loses it"
+        );
+    }
+}
+
 /// The panel says what a row is findable by and hands it over as `searchKey`.
 /// A frontend that builds a haystack of its own is a fourth search behaviour.
 #[test]

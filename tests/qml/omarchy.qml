@@ -77,6 +77,26 @@ Item {
             check.ok("the send one carries its peer",
                      Registry.detachedCommands[1].indexOf("send --peer") !== -1)
 
+            // A rename hands the name over after --, says which row is in
+            // flight, and lets go when it ends.
+            settle(panelJson)
+            Registry.clear()
+            service.renameAccount("bbbb", "   ")
+            check.equal("a blank name runs nothing", Registry.find("rename-account"), null)
+            service.renameAccount("bbbb", " -home lab ")
+            var renaming = Registry.find("rename-account")
+            check.ok("the rename went out", renaming !== null)
+            if (renaming) {
+                var argv = renaming.command
+                check.equal("the trimmed name follows --",
+                            argv.slice(argv.length - 4).join("|"), "rename-account|bbbb|--|-home lab")
+                check.equal("the row is in flight", service.renamingAccountId, "bbbb")
+                check.equal("and the binary is told so", service._ui().renamingAccountId, "bbbb")
+                check.ok("it is work the user asked for", service.busy)
+                renaming.answer("", "", 0)
+                check.equal("the row lets go when it ends", service.renamingAccountId, "")
+            }
+
             // Output that is not a panel is reported, not drawn.
             settle(panelJson)
             Registry.clear()
