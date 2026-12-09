@@ -22,7 +22,8 @@ Item {
   // derived. Everything bound downstream of it is unchanged.
   property var panel: _empty
   readonly property var _empty: ({
-    bar: { connected: false, warning: false, crossed: true, providerId: "", badge: "", tooltip: [] },
+    light: false,
+    bar: { connected: false, warning: false, crossed: true, providerId: "", badge: "", tooltip: [], exitNode: "" },
     header: { id: "header", title: "TailGauge", providerId: "", icon: "", glyph: "",
               meta: "", action: "toggle", toggleVisible: false, toggleEnabled: false,
               toggleChecked: false, busy: false, toggleHint: "", crossed: true,
@@ -60,8 +61,10 @@ Item {
   readonly property bool busy: actionProc.running || switchProc.running || exitNodeProc.running
     || selectNetworkProc.running || operatorProc.running || _renameProc !== null
 
-  // An open panel is worth polling for; a closed one rides the watcher.
+  // An open panel is worth polling for; a closed one rides the watcher, and is
+  // asked only for what the bar draws.
   property bool attentive: false
+  onAttentiveChanged: if (attentive) refresh()
 
   readonly property int refreshIntervalSec: intSetting("refreshIntervalSec", 30, 5, 3600)
 
@@ -92,7 +95,8 @@ Item {
       renamingAccountId: root.renamingAccountId,
       features: ["rename"],
       settingExitNodeId: root.settingExitNodeId,
-      selectingNetworkId: root.selectingNetworkId
+      selectingNetworkId: root.selectingNetworkId,
+      closed: !root.attentive
     }
     if (root._desired !== -1) out.active = root._desired === 1
     for (var key in root.ui) out[key] = root.ui[key]
@@ -138,6 +142,9 @@ Item {
           return
         }
         if (!next || !next.header) return
+        // Asked while the panel was closed, so it lists nothing; the open
+        // panel's own ask is queued behind it.
+        if (next.light && root.attentive) return
         root.panel = next
         // The daemon caught up with the click, so stop overriding it.
         if (root._desired !== -1 && next.header.toggleChecked === (root._desired === 1))
