@@ -466,13 +466,14 @@ struct RememberedExitNode {
 fn remembered_exit_node(provider_id: &str, exit_node_id: &str) -> Option<String> {
     let stored: RememberedExitNode =
         serde_json::from_str(&fs::read_to_string(exit_node_file()).ok()?).ok()?;
-    (stored.provider == provider_id && stored.id == exit_node_id).then_some(stored.label)
+    (stored.provider == provider_id && stored.id == exit_node_id && !stored.label.is_empty())
+        .then_some(stored.label)
 }
 
 /// Keeps the name a full panel gave the exit node in use, for the light ones
 /// drawn while the panel is closed. Losing the file costs one full read.
 pub fn remember_exit_node(state: &PanelState, panel: &core::panel::Panel) {
-    if state.light || state.exit_node_id.is_empty() {
+    if state.light || state.exit_node_id.is_empty() || panel.bar.exit_node.is_empty() {
         return;
     }
     let Some(provider) = providers::active_provider(state) else {
