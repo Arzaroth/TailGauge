@@ -49,6 +49,7 @@ Item {
   // binary reports its own, and the footer says so when the two disagree.
   property string version: ""
   property string switchingAccountId: ""
+  property string renamingAccountId: ""
   property string settingExitNodeId: ""
   property string selectingNetworkId: ""
 
@@ -57,7 +58,7 @@ Item {
   property int _desired: -1
 
   readonly property bool busy: actionProc.running || switchProc.running || exitNodeProc.running
-    || selectNetworkProc.running || operatorProc.running
+    || selectNetworkProc.running || operatorProc.running || renameProc.running
 
   // An open panel is worth polling for; a closed one rides the watcher.
   property bool attentive: false
@@ -88,6 +89,7 @@ Item {
       actionStatus: root.actionStatus,
       lastError: root.lastError,
       switchingAccountId: root.switchingAccountId,
+      renamingAccountId: root.renamingAccountId,
       settingExitNodeId: root.settingExitNodeId,
       selectingNetworkId: root.selectingNetworkId
     }
@@ -219,6 +221,13 @@ Item {
     if (_ctl(switchProc, "switch-account", [accountId])) switchingAccountId = accountId
   }
 
+  function renameAccount(id, name) {
+    var accountId = String(id || "")
+    var nickname = String(name || "").trim()
+    if (!installed || accountId === "" || nickname === "") return
+    if (_ctl(renameProc, "rename-account", [accountId, "--", nickname])) renamingAccountId = accountId
+  }
+
   // The row's payload goes back as it came: which address a peer is reached at
   // is the model's rule, and a Mullvad node is set by address where a tailnet
   // one is set by name.
@@ -300,6 +309,7 @@ Item {
     stderr: StdioCollector { id: errors }
     onExited: function (exitCode) {
       if (clears === "account") root.switchingAccountId = ""
+      else if (clears === "rename") root.renamingAccountId = ""
       else if (clears === "exitNode") root.settingExitNodeId = ""
       else if (clears === "network") root.selectingNetworkId = ""
       root.actionStatus = ""
@@ -310,6 +320,7 @@ Item {
 
   Action { id: actionProc }
   Action { id: switchProc; clears: "account" }
+  Action { id: renameProc; clears: "rename" }
   Action { id: exitNodeProc; clears: "exitNode" }
   Action { id: selectNetworkProc; clears: "network" }
   Action { id: operatorProc }
