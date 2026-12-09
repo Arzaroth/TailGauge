@@ -167,6 +167,7 @@ export const ProviderService = GObject.registerClass({
             features: ['rename'],
             settingExitNodeId: this.settingExitNodeId,
             selectingNetworkId: this.selectingNetworkId,
+            closed: !this._attentive,
             ...this.ui,
         };
         if (this._desired !== -1)
@@ -210,6 +211,10 @@ export const ProviderService = GObject.registerClass({
             return;
         }
         if (!next?.header)
+            return;
+        // Asked while the menu was closed, so it lists nothing; the open
+        // menu's own ask is queued behind it.
+        if (next.light && this._attentive)
             return;
         this.panel = next;
         // The daemon caught up with the click, so stop overriding it.
