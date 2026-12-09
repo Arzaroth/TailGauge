@@ -533,6 +533,43 @@ fn no_frontend_builds_a_row_for_every_machine_up_front() {
     );
 }
 
+/// `tests/qml/plasma-view.qml` drives the Plasma popup; nothing can load the
+/// Omarchy panel off its shell, so both are held to the same two shapes here.
+/// A count as a list's model resets it to the top on every machine that comes
+/// or goes, and a list asked to reveal only rows it never built leaves a
+/// clipped row hidden.
+#[test]
+fn a_machines_list_keeps_its_place_and_shows_the_cursor() {
+    for (name, file) in [
+        (
+            "plasma",
+            "plasma/org.tailgauge.plasmoid/contents/ui/FullRep.qml",
+        ),
+        ("omarchy", "omarchy/arzaroth.tailgauge/Panel.qml"),
+    ] {
+        let source = code_only(&repo_file(file));
+        assert!(
+            source.contains("model: ListModel { id: rowSlots }")
+                && !source.contains("model: sectionView.listRows.length"),
+            "{name}'s machines list goes back to the top when a machine comes or goes"
+        );
+        let reveal = source
+            .split("function scrollCursorIntoView(revealed)")
+            .nth(1)
+            .unwrap_or_else(|| panic!("{name} no longer scrolls the cursor into view"));
+        let asked = reveal
+            .find(".reveal(")
+            .unwrap_or_else(|| panic!("{name} never asks its list"));
+        let built = reveal
+            .find("rowItems[")
+            .unwrap_or_else(|| panic!("{name} never measures the row"));
+        assert!(
+            asked < built && !reveal[..asked].contains("!item"),
+            "{name} asks its list to show the cursor's row only when it was never built"
+        );
+    }
+}
+
 /// The tooltip's exit node is read off the bar, which a light panel still
 /// carries and the exit-node rows do not; the rows are only for a binary older
 /// than the widget, which never sends a light panel or the bar's name.

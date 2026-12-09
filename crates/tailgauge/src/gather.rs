@@ -834,6 +834,32 @@ mod tests {
     }
 
     #[test]
+    fn a_write_that_cannot_land_leaves_nothing_staged() {
+        let dir = std::env::temp_dir().join(format!("tg-exit-node-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let path = dir.join("exit-node.json");
+        fs::create_dir_all(path.join("in-the-way")).expect("a directory where the file goes");
+        let next = RememberedExitNode {
+            provider: "tailscale".into(),
+            id: "nRouter".into(),
+            label: "router".into(),
+        };
+        write_exit_node(&path, &next);
+        let left: Vec<_> = fs::read_dir(&dir)
+            .expect("the cache directory")
+            .map(|entry| entry.expect("an entry").file_name())
+            .collect();
+        assert_eq!(left, ["exit-node.json"], "a staged file was left behind");
+
+        fs::remove_dir_all(&path).expect("clear the way");
+        write_exit_node(&path, &next);
+        let stored: RememberedExitNode =
+            serde_json::from_str(&fs::read_to_string(&path).expect("written")).expect("valid");
+        assert_eq!(stored, next);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn the_optimistic_toggle_is_absent_rather_than_false() {
         // `false` means "the user just turned it off"; absent means "ask the
         // daemon". Reading one as the other makes a panel that never connects.

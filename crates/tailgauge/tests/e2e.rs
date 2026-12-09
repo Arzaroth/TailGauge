@@ -85,6 +85,17 @@ impl Machine {
                      *) exit 1 ;;\nesac\n",
                     f = fixtures().display()
                 ),
+                // The counting fake with its exit node selected but gone from
+                // the tailnet, so no row names it.
+                "tailscale-exit-offline" => format!(
+                    "#!/bin/sh\necho \"$*\" >> \"$HOME/calls\"\ncase \"$*\" in\n\
+                     'status --json --peers=false') /bin/cat '{f}/status-light.json' ;;\n\
+                     'status --json') /bin/sed 's/\"ExitNodeOption\": true, \"ExitNode\": true/\"Online\": false/' '{f}/status.json' ;;\n\
+                     'exit-node list') ;;\n\
+                     'switch --list --json') /bin/cat '{f}/accounts.json' ;;\n\
+                     *) exit 1 ;;\nesac\n",
+                    f = fixtures().display()
+                ),
                 // A daemon that is installed but answering nothing, which is
                 // what a stopped service looks like.
                 "tailscale-down" => "#!/bin/sh\nexit 1\n".to_string(),
@@ -179,7 +190,8 @@ impl Machine {
                 | "tailscale-login"
                 | "tailscale-switching"
                 | "tailscale-profiles"
-                | "tailscale-counting" => "tailscale",
+                | "tailscale-counting"
+                | "tailscale-exit-offline" => "tailscale",
                 "netbird-switching" | "netbird-login" => "netbird",
                 "zerotier" | "zerotier-denied" => "zerotier-cli",
                 other => other,
@@ -1192,6 +1204,34 @@ fn a_closed_panel_reads_in_full_an_exit_node_it_has_no_name_for() {
         ["status --json --peers=false"],
         "and named once is enough"
     );
+}
+
+#[test]
+fn an_exit_node_with_no_name_is_never_remembered_as_named() {
+    let offline = Machine::with(&["tailscale-exit-offline"]);
+    let panel = offline.panel("{}");
+    assert_eq!(panel["bar"]["exitNode"], "", "no row names the exit node");
+    assert!(
+        !offline.home.join("cache/tailgauge/exit-node.json").exists(),
+        "an empty name was remembered"
+    );
+
+    let machine = Machine::with(&["tailscale-counting"]);
+    let cache = machine.home.join("cache/tailgauge");
+    std::fs::create_dir_all(&cache).expect("the cache directory");
+    std::fs::write(
+        cache.join("exit-node.json"),
+        r#"{"provider":"tailscale","id":"nRouterCNTRL","label":""}"#,
+    )
+    .expect("an empty name from an older binary");
+    let panel = machine.panel(r#"{"closed":true}"#);
+    assert!(
+        machine.calls().iter().any(|call| call == "status --json"),
+        "an empty name read as known"
+    );
+    assert_eq!(panel["bar"]["exitNode"], "router");
+    let remembered = std::fs::read_to_string(cache.join("exit-node.json")).expect("remembered");
+    assert!(remembered.contains(r#""label":"router""#), "{remembered}");
 }
 
 #[test]
