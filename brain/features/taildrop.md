@@ -47,13 +47,16 @@ has no `FileSend` capability.
   `--no-taildrop` skips it. Release archives carry it under `systemd/`.
 - `DIR` defaults to `$XDG_DOWNLOAD_DIR`, else `~/Downloads` (`default_dir`).
 - Loop: `tailscale file get --wait --conflict=rename <DIR>/.tailgauge-taildrop`
-  (a staging dir on the same filesystem), then deliver. A failed `get` retries
+  (a staging dir on the same filesystem, made `0700` by `make_staging` even
+  when it already existed), then deliver. A failed `get` retries
   after 10 s (or errors with `--once`). Anything left staged by an earlier run
   is delivered at start.
 - `claim_path` moves each file in with `hard_link` (which refuses an existing
   name, so there is no check-then-rename race), numbering collisions
   `name-1.ext` with only the last extension kept off the counter
-  (`notes.tar-1.gz`), then unlinks the staged copy.
+  (`notes.tar-1.gz`), then unlinks the staged copy. A name counts as taken
+  when anything holds it, a dangling symlink included (`symlink_metadata`,
+  not `exists`, which follows the link and left the file staged forever).
 - Each file is announced `Received <name>` / `Saved to ~/Downloads`, never with
   the file itself as the notification picture: a received file is untrusted, so
   nothing decodes it before someone opens it. Click-to-open:

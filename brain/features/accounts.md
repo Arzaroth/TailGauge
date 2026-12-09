@@ -11,7 +11,9 @@ providers with the `accounts` capability have it, which today is Tailscale.
   `account`/`loginName`/`user`...; `either_spelling_the_cli_has_used_is_read`).
   Empty or non-array output is no accounts, not an error.
 - **Label.** `account_label`: nickname, else tailnet, else account, else the id,
-  else "Unknown account".
+  else "Unknown account". A nickname equal to the account is skipped:
+  Tailscale defaults the nickname to the login, so two profiles on one login
+  would draw the same label (`two_profiles_on_one_login_are_told_apart_by_their_tailnets`).
 - **Section.** `connections_section` emits one `account:<id>` row per profile
   (`action: switchAccount`, `current`/`bold` on the selected one, `busy` while
   `switchingAccountId` matches). Visible when the provider has accounts
