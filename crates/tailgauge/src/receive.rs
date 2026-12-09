@@ -83,7 +83,7 @@ fn claim_path(dir: &Path, staged: &Path) -> Option<PathBuf> {
 
         // Only a taken name is worth another spin. Anything else failed the
         // link itself, and the file keeps its place in staging for the next run.
-        if !candidate.exists() {
+        if candidate.symlink_metadata().is_err() {
             return None;
         }
     }
