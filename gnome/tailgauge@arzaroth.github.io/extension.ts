@@ -36,7 +36,9 @@ type RowSection = PopupMenu.PopupMenuSection;
 
 // The connection being renamed and what has been typed so far, kept off the
 // menu so a rebuild that destroys the entry cannot take the draft with it.
-type Rename = {rowId: string; accountId: string; original: string; draft: string};
+// `fresh` until the entry first takes focus: only then is the name selected,
+// or a rebuild mid-typing would select the draft for the next key to replace.
+type Rename = {rowId: string; accountId: string; original: string; draft: string; fresh: boolean};
 
 // _getMenuItems() is typed for the shell's own uses; every item this panel puts
 // in a section is one of ours.
@@ -730,6 +732,7 @@ class TailGaugeIndicator extends PanelMenu.Button {
             accountId: String(row.payload.id ?? ''),
             original: row.label,
             draft: row.label,
+            fresh: true,
         };
         this._openRename();
     }
@@ -771,7 +774,11 @@ class TailGaugeIndicator extends PanelMenu.Button {
             GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
                 if (this._renameItem === editor) {
                     entry.grab_key_focus();
-                    entry.clutter_text.set_selection(0, -1);
+                    if (rename.fresh)
+                        entry.clutter_text.set_selection(0, -1);
+                    else
+                        entry.clutter_text.set_cursor_position(-1);
+                    rename.fresh = false;
                 }
                 return GLib.SOURCE_REMOVE;
             });
