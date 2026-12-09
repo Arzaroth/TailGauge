@@ -352,8 +352,8 @@ Panel {
     rowItems = items
   }
 
-  // The views that build only the rows on screen, asked to bring one there
-  // when the cursor reaches a row they have not built.
+  // The views that build only the rows on screen, each asked to bring the
+  // cursor's row into its own view before the panel scrolls to it.
   property var rowLists: []
 
   function registerList(view, claim) {
@@ -395,14 +395,14 @@ Panel {
   }
 
   function scrollCursorIntoView(revealed) {
-    var item = rowItems[cursorRowId]
-    if (!item && !revealed) {
+    if (!revealed) {
       for (var l = 0; l < rowLists.length; l++) {
         if (!rowLists[l].reveal(cursorRowId)) continue
         Qt.callLater(function () { root.scrollCursorIntoView(true) })
         return
       }
     }
+    var item = rowItems[cursorRowId]
     if (!panelFlick || !item) return
     Qt.callLater(function () {
       if (!item) return
