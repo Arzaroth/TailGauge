@@ -379,11 +379,32 @@ fn the_bar_icon_stays_the_provider_that_connected_first() {
 }
 
 fn host_netbird_listens() -> bool {
-    std::fs::read_dir("/var/run/netbird")
+    use socket2::{Domain, SockAddr, Socket, Type};
+    let entries: Vec<PathBuf> = std::fs::read_dir("/var/run/netbird")
         .into_iter()
         .flatten()
         .flatten()
-        .any(|e| std::os::unix::net::UnixStream::connect(e.path()).is_ok())
+        .map(|e| e.path())
+        .collect();
+    let Some(socket) = tailgauge_core::providers::instance_socket(&entries) else {
+        return false;
+    };
+    let (Ok(probe), Ok(addr)) = (
+        Socket::new(Domain::UNIX, Type::STREAM, None),
+        SockAddr::unix(&socket),
+    ) else {
+        return false;
+    };
+    if probe.set_nonblocking(true).is_err() {
+        return true;
+    }
+    match probe.connect(&addr) {
+        Ok(()) => true,
+        Err(e) => !matches!(
+            e.kind(),
+            std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
+        ),
+    }
 }
 
 #[test]
