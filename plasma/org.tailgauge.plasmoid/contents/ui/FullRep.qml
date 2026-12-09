@@ -805,7 +805,21 @@ Item {
                         interactive: contentHeight > height
                         boundsBehavior: Flickable.StopAtBounds
                         spacing: Kirigami.Units.smallSpacing
-                        model: sectionView.listRows.length
+                        // Grown and shrunk at its end rather than replaced: a
+                        // new count as a model resets the view to its top.
+                        model: ListModel { id: rowSlots }
+                        readonly property int wanted: sectionView.listRows.length
+                        onWantedChanged: fitSlots()
+
+                        function fitSlots() {
+                            if (rowSlots.count > wanted) {
+                                rowSlots.remove(wanted, rowSlots.count - wanted)
+                                returnToBounds()
+                            }
+                            var added = []
+                            for (var i = rowSlots.count; i < wanted; i++) added.push({slot: i})
+                            if (added.length > 0) rowSlots.append(added)
+                        }
                         QQC2.ScrollBar.vertical: QQC2.ScrollBar { policy: QQC2.ScrollBar.AsNeeded }
 
                         function reveal(id) {
@@ -817,7 +831,10 @@ Item {
                             }
                             return false
                         }
-                        Component.onCompleted: full.registerList(rowList, true)
+                        Component.onCompleted: {
+                            fitSlots()
+                            full.registerList(rowList, true)
+                        }
                         Component.onDestruction: full.registerList(rowList, false)
 
                         delegate: RowGroup {

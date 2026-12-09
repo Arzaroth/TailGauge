@@ -820,7 +820,21 @@ Panel {
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
                 spacing: Style.space(6)
-                model: sectionView.isChips ? 0 : sectionView.listRows.length
+                // Grown and shrunk at its end rather than replaced: a new
+                // count as a model resets the view to its top.
+                model: ListModel { id: rowSlots }
+                readonly property int wanted: sectionView.isChips ? 0 : sectionView.listRows.length
+                onWantedChanged: fitSlots()
+
+                function fitSlots() {
+                  if (rowSlots.count > wanted) {
+                    rowSlots.remove(wanted, rowSlots.count - wanted)
+                    returnToBounds()
+                  }
+                  var added = []
+                  for (var i = rowSlots.count; i < wanted; i++) added.push({slot: i})
+                  if (added.length > 0) rowSlots.append(added)
+                }
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                 function reveal(id) {
@@ -832,7 +846,10 @@ Panel {
                   }
                   return false
                 }
-                Component.onCompleted: root.registerList(rowList, true)
+                Component.onCompleted: {
+                  fitSlots()
+                  root.registerList(rowList, true)
+                }
                 Component.onDestruction: root.registerList(rowList, false)
 
                 delegate: RowGroup {
