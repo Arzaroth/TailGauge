@@ -52,8 +52,16 @@ fn make_staging(staging: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     match std::fs::DirBuilder::new().mode(0o700).create(staging) {
-        Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e),
-        _ => {}
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            if !std::fs::symlink_metadata(staging)?.is_dir() {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::AlreadyExists,
+                    format!("{} is not a directory", staging.display()),
+                ));
+            }
+        }
+        Err(e) => return Err(e),
     }
     std::fs::set_permissions(staging, std::fs::Permissions::from_mode(0o700))
 }
