@@ -44,9 +44,10 @@ package upgrade.
   switch flips optimistically the instant you click it, then reconciles with the
   next panel the binary returns.
 - **This device** - your own machine, with the same copy actions its peers get.
-- **Connections** - Tailscale profiles, when more than one is signed in. Offers
-  to `pkexec tailscale set --operator=$USER` when the daemon refuses profile
-  access.
+- **Connections** - Tailscale profiles, when more than one is signed in. Click
+  one to switch to it, or its pen button to rename it: the row becomes a field
+  holding its name, Enter renames, Esc leaves it as it was. Offers to `pkexec
+  tailscale set --operator=$USER` when the daemon refuses profile access.
 - **Exit nodes** - every tailnet exit node, the Mullvad regions you actually
   use, and a searchable picker for the full fleet.
 - **Machines** - every peer with its address and owner, copy actions, and a
@@ -62,8 +63,8 @@ package upgrade.
   Tailscale, NetBird and ZeroTier is installed), middle = refresh.
 - Panel: `j`/`k` or arrows move the cursor, Enter activates, `t` toggles, `r`
   refreshes, `c` / `n` / `d` copy the selected machine's IP, name and MagicDNS
-  name, `s` sends files to it, Tab moves to the neighbouring bar panel, Esc
-  closes.
+  name, `s` sends files to it, `e` renames the selected connection, Tab moves
+  to the neighbouring bar panel, Esc closes.
 - IPC: `omarchy-shell arzaroth.tailgauge <open|close|show|hide|toggle|refresh|up|down|toggleTailscale|status|diagnose>`.
   `toggle` opens or closes the panel; `toggleTailscale` turns the VPN on or off;
   `diagnose` prints what the panel believes, as JSON.

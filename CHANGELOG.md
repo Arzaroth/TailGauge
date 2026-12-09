@@ -10,16 +10,22 @@ All notable changes to this project are documented here.
   can be renamed from its row, on all three desktops and in the TUI: the pen
   button (or `e` on the row) turns the row into a field holding its name,
   Enter renames it, Escape leaves it as it was, and what you type survives the
-  panel refreshing underneath it. Tailscale only renames the profile in use,
-  so renaming another switches to it, renames it and switches back, even when
-  the rename fails. `tailgauge ctl rename-account ID -- NAME` does the same
-  from a script. Backported from upstream Omarchy.
+  panel refreshing underneath it. Enter on the name as shown keeps it, even
+  when it was only the tailnet standing in for a missing nickname, and a
+  second rename asked while one runs waits its turn. Tailscale only renames
+  the profile in use, so renaming another switches to it, renames it and
+  switches back, even when the rename fails. `tailgauge ctl rename-account ID
+  -- NAME` does the same from a script, and refuses a name with a newline or
+  another control character. A desktop widget older than the binary keeps
+  drawing connections as before, without the pen. Backported from upstream
+  Omarchy.
 
 ### Changed
 
-- A profile switch, an exit-node change and a rename now wait for each other
-  instead of overlapping, whichever surface or key binding asked for them, so
-  nothing lands on the profile a rename has borrowed for a moment.
+- A profile switch, an exit-node change, a rename and turning Tailscale on or
+  off now wait for each other instead of overlapping, whichever surface or key
+  binding asked for them, so nothing lands on the profile a rename has
+  borrowed for a moment.
 
 ### Fixed
 
