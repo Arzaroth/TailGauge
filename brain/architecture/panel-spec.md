@@ -9,13 +9,19 @@ that feeds it is in [overview.md](overview.md).
 ## The JSON shape
 
 ```
-{ bar, header, status, sections: [{id, title, visible, empty, rows}], footer, navigation }
+{ light, bar, header, status, sections: [{id, title, visible, empty, rows}], footer, navigation }
 ```
 
 Field names are camelCase on the wire (`#[serde(rename)]`), and
 `gnome/tailgauge@arzaroth.github.io/panel.ts` declares the same shape by hand,
 named exactly as the JSON names it: there is nothing to generate it from.
 
+- **`light`**: resolved for a closed panel (`PanelState::light`, from
+  `Ui.closed`). The bar and the header are whole; the machines section has no
+  rows and its `empty` reads `Loading machines...`, and the lists the binary
+  skipped (exit nodes, accounts, NetBird's networks) are empty. A frontend
+  never draws a light panel while its own is open
+  ([decision 0013](../decisions.md#0013-a-closed-panel-is-read-light-and-the-core-says-so)).
 - **`bar`** (`bar::bar_state`): `connected` if any installed provider's summary
   is running, `warning` if any needs login, `crossed` when neither. With no
   summaries yet it falls back to the active provider's `active` and
@@ -27,7 +33,11 @@ named exactly as the JSON names it: there is nothing to generate it from.
   `bar::connection_order` (running providers, the previous order kept, newcomers
   in registry order), else the provider needing a login, else the first
   installed, else the active one when nothing has reported. `badge` is the
-  number of providers up once it is two or more, empty otherwise. `gather`
+  number of providers up once it is two or more, empty otherwise.
+  `exitNode` (`panel::exit_node_in_use`) is the label of the current
+  `exitNode` row; a light panel has no rows and carries
+  `PanelState::exit_node_label`, what the last full panel called the node
+  `exitNodeId` names (Plasma's tooltip reads it). `gather`
   keeps the order in `connected.json` in the cache directory (`observedMs`,
   `order`), read and written under a lock on `connected.lock` since panels on
   several monitors poll at once, and not written at all when the lock cannot
@@ -78,10 +88,10 @@ draw one. `panel.ts` `SECTION_IDS` must match the list exactly.
 | `connections` | Connections | `accessDenied` with a backend `authorization()`, or the accounts capability and (more than one account, or `accountsAccessDenied`) | `auth` (action `authorize`, words from the backend) first when access is denied, then `account:<id>` (action `switchAccount`, row action `rename` when the backend has `rename_account()`) |
 | `exitNodes` | Exit nodes | exit-node capability, active, rows not empty | the tailnet's own `exit:<id>` nodes, up to 5 recent or active Mullvad nodes (`recent_mullvad_nodes`), then the `mullvad:add` picker |
 | `networks` | Networks | networks capability (NetBird, ZeroTier), rows not empty, and active or switched by its networks (ZeroTier keeps its rows while off) | `network:<id>`, labelled by name (else id), action `selectNetwork` with hint `Join` / `Leave`, or `openUrl` with hint `Log in` and `payload.url` for a network waiting on its SSO login |
-| `machines` | Machines | provider ready and active | `machines:search` above 8 peers (`MACHINE_SEARCH_MIN`), `machines:empty`, then `peer:<id>` |
+| `machines` | Machines | provider ready and active | `machines:search` above 8 peers (`MACHINE_SEARCH_MIN`), `machines:empty`, then `peer:<id>`; none in a light panel |
 
-The machines section's `empty` is `No other machines found.`; the
-others are empty strings. Capabilities come from the active provider's
+The machines section's `empty` is `No other machines found.`, or `Loading
+machines...` in a light panel; the others are empty strings. Capabilities come from the active provider's
 registry entry, not its name ([providers.md](providers.md)).
 
 ## Rows
@@ -144,6 +154,7 @@ clap's default):
 | `phraseIndex` | `ResolveOptions` | Which header phrase to show; frontends tick it every 2.8 s while the panel is open (Plasma and Omarchy only while connected) |
 | `recentRegions` | `ResolveOptions` | Mullvad keys `Country\nCity`, most recent first |
 | `mullvadPickerOpen`, `expandedPeerId` | `ResolveOptions` | What is unfolded |
+| `closed` | `PanelState.light` | The panel is not on screen: read light, skip the lists. Absent is open, so a frontend that never sends it gets the whole panel |
 
 `ResolveOptions.now_ms` is filled by the binary (`gather::resolve_options`).
 Each frontend drops its override once `header.toggleChecked` agrees with it.
@@ -183,12 +194,15 @@ when a decision leaks into a desktop:
 | `no_frontend_re_derives_the_status_precedence` | ranking `actionStatus` against `lastError` |
 | `no_frontend_hands_a_panel_string_to_a_translator` | `Translate` |
 | `every_frontend_is_flipped_and_none_has_a_model_left_to_call` | importing `model.js`, calling `resolvePanel` / `parseStatus` / `parseAccounts` / `parseExitNodeList`; requires the `tailgauge panel --json` argv |
-| `no_qml_frontend_rebuilds_its_rows_just_to_redraw_them` | handing the sections, rows or children arrays to a Repeater (requires counted models such as `model: root.panel.sections.length`) |
+| `no_qml_frontend_rebuilds_its_rows_just_to_redraw_them` | handing the sections, rows or children arrays to a Repeater (requires counted models such as `model: root.panel.sections.length` and `.listStart : 0`) |
 | `every_frontend_keeps_its_search_field_across_a_redraw` | losing `syncRegistration()` in QML, or GNOME rebuilding on anything but its signature (`_applySearch`) |
 | `every_frontend_renames_a_connection_and_keeps_the_draft_across_a_redraw` | a surface that renames other than through `ctl rename-account ID -- NAME`, or draws the editor from a draft held in the row |
 | `no_frontend_assembles_its_own_search_haystack` | reading `.DisplayName`, `.HostName`, `.DNSName`, `.UserName`, `.City`, `.Country` where it filters; requires `searchKey` |
 | `no_frontend_gates_a_control_on_background_work` | an `enabled:` / `enabled =` line mentioning `busy` |
 | `every_frontend_tells_the_service_when_the_panel_is_on_screen` | a frontend with no `attentive` |
+| `every_frontend_asks_for_a_light_panel_while_it_is_closed` | a service that never sends `closed: !...attentive`, draws a light answer on an open panel, or (QML) does not ask again on opening |
+| `no_frontend_builds_a_row_for_every_machine_up_front` | QML machines outside a `ListView` over `listRows`, GNOME without its batched build and first-open submenus, a TUI pane that builds every line |
+| `the_plasma_tooltip_names_the_exit_node_from_the_bar` | the Plasma tooltip reading the `exitNodes` section instead of `bar.exitNode` |
 | `no_frontend_names_a_provider_binary_in_an_argv` | `"tailscale",` or `'netbird',` style argv literals |
 | `every_frontend_draws_the_header_controls_it_is_handed` | a frontend that never reads `header.actions` |
 | `the_gnome_extension_has_a_slot_for_every_section_the_panel_emits` | `SECTION_IDS` in `panel.ts` differing from what `panel_spec` emits, in order |
@@ -196,9 +210,9 @@ when a decision leaks into a desktop:
 | `the_gnome_switch_mirrors_the_daemon_without_toggling_it` | a GNOME `setToggleState` call not wrapped in `block_signal_handler` / `unblock_signal_handler` of the header's `'toggled'` handler |
 
 `crates/tailgauge-core/tests/specification.rs` says what the panel should do,
-case by case (125 tests, ported from the former `model.test.ts` and kept in its
+case by case (135 tests, ported from the former `model.test.ts` and kept in its
 order). It resolves panels from captures of real daemon output in
-`crates/tailgauge-core/tests/fixtures/` (`status.json`, `accounts.json`,
+`crates/tailgauge-core/tests/fixtures/` (`status.json`, `status-light.json`, `accounts.json`,
 `exit-nodes.txt`, `netbird-status.json`, `netbird-status-idle.json`,
 `netbird-networks.txt`, the Headscale and ZeroTier captures) at a fixed `NOW` of 2026-09-14T06:00:00Z, grouped as:
 the parsers; the sections (fixed order, visibility, exit-node ordering, picker);
@@ -210,10 +224,10 @@ registry; NetBird; the bar; the expanded detail rows; Headscale; and ZeroTier.
 
 ## Sources
 
-- `crates/tailgauge-core/src/panel.rs` (`panel_spec`, `Panel`, `PanelRow`, `PanelHeader`, `PanelSection`, `NavEntry`, `ResolveOptions`, `panel_header`, `toggle_hint`, `panel_status`, `panel_footer`, `panel_navigation`, `peer_copy_options`, `peer_detail_rows`, `can_send_files`, `MACHINE_SEARCH_MIN`, `ACTIVE_PHRASES`, `panel_row_at`, `panel_has_row`, `panel_row_has_action`, `panel_nav_index_of`)
+- `crates/tailgauge-core/src/panel.rs` (`panel_spec`, `exit_node_in_use`, `Panel`, `PanelRow`, `PanelHeader`, `PanelSection`, `NavEntry`, `ResolveOptions`, `panel_header`, `toggle_hint`, `panel_status`, `panel_footer`, `panel_navigation`, `peer_copy_options`, `peer_detail_rows`, `can_send_files`, `MACHINE_SEARCH_MIN`, `ACTIVE_PHRASES`, `panel_row_at`, `panel_has_row`, `panel_row_has_action`, `panel_nav_index_of`)
 - `crates/tailgauge-core/src/panel_state.rs` (`PanelState`, `ProviderSummary`, `UpdateInfo`)
 - `crates/tailgauge-core/src/bar.rs` (`bar_state`, `bar_tooltip`, `summarize_provider`)
 - `crates/tailgauge-core/src/fmt.rs`, `crates/tailgauge-core/src/exit_nodes.rs` (`machine_search_key`, `mullvad_region_search_key`, `recent_mullvad_nodes`)
-- `crates/tailgauge/src/gather.rs` (`Ui`, `resolve_options`), `crates/tailgauge/src/main.rs` (`Command::Panel`)
+- `crates/tailgauge/src/gather.rs` (`Ui`, `resolve_options`, `remember_exit_node`), `crates/tailgauge/src/main.rs` (`Command::Panel`)
 - `gnome/tailgauge@arzaroth.github.io/panel.ts` (`SECTION_IDS`, `Ui`, `emptyPanel`)
 - `crates/tailgauge-core/tests/parity.rs`, `crates/tailgauge-core/tests/specification.rs`, `crates/tailgauge-core/tests/fixtures/`

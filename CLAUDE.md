@@ -92,6 +92,24 @@ below are the ones with an incident behind them.
   rich text by default, a network's name is whatever its owner chose, and a
   ZeroTier controller's `<img>` in one was fetched on every redraw (found in
   review). `every_plasma_label_draws_panel_text_as_plain_text`.
+- **A closed panel asks light, an absent `closed` means the whole panel, and
+  a light answer is never drawn on an open panel.** On a tailnet of
+  thousands, every background poll read and printed every peer (13 MB, 180 ms
+  at 4,000) for a bar icon that needs none of them; upstream Omarchy hit it
+  first. A frontend that has not learned the flag must keep its full panel,
+  and a light poll landing just after the panel opens would empty its machine
+  list. Each service sends `closed: !attentive`, refreshes on opening, and
+  drops `light` while attentive. A light read that names an exit node with no
+  remembered name is read in full, or the tooltip would lose it.
+  `every_frontend_asks_for_a_light_panel_while_it_is_closed`,
+  `a_frontend_that_never_says_its_panel_is_closed_gets_the_whole_panel`,
+  `a_closed_panel_reads_in_full_an_exit_node_it_has_no_name_for`; the QML
+  harnesses and `provider.test.js` open mid-light-poll.
+- **No frontend builds a row for every machine up front.** Plasma took 11 s
+  and 4,013 row views to open on 4,000 machines. The QML panels put rows past
+  `listStart` in a `ListView`, GNOME builds machines in batches as it scrolls,
+  the TUI draws `visible_window`.
+  `no_frontend_builds_a_row_for_every_machine_up_front`.
 - **Every subcommand a frontend spells exists.**
   `every_command_the_frontends_invoke_exists` (e2e).
 - **What an older frontend would misdraw is opted into.** Desktop frontends

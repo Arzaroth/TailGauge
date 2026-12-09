@@ -217,6 +217,38 @@ know (found in review).
 
 See [architecture/panel-spec.md](architecture/panel-spec.md#the---ui-state-a-frontend-hands-back).
 
+### 0013 A closed panel is read light, and the core says so
+
+**Decision.** A frontend whose panel is not on screen sends `closed: true` in
+`--ui`. The binary then reads every installed provider light (Tailscale's
+`status --json --peers=false`, ZeroTier without `peers`, NetBird in full: its
+CLI has no cheaper form), skips the exit-node list, the accounts and the
+networks, and resolves a panel with `light: true` whose machines section is
+empty and reads "Loading machines...". An open panel never draws a light
+answer; opening asks for the whole one, queued behind the poll in flight.
+Absent `closed` is the whole panel.
+
+**Why.** The bar and the header need only `Self` and `BackendState`, and a
+closed panel is what a frontend shows nearly all day. Measured on a
+synthesized 4,000-peer tailnet: a panel call went from 180 ms and 13 MB of
+JSON to 12 ms and 3 KB; upstream Omarchy measured 4.6 s to 0.17 s of shell
+CPU per poll at 3,900 peers (c872d57c, 2f5ef897). Absent meaning open keeps
+an older frontend, which never sends the flag, correct rather than empty.
+
+**Rejected.**
+- *Keep the last full machine list in each frontend*, as upstream Omarchy
+  does: three copies of a rule about which answer replaces which list, and a
+  panel that shows a stale list as current.
+- *`closed: false` as the default*: a frontend that never sends it, or sends
+  it late, would draw an empty machine list on an open panel.
+- *Read the exit node's name with `tailscale whois`*: another parser and CLI
+  call per poll for one label. The name the last full panel gave the node is
+  kept in the cache instead (`exit-node.json`), and a node no full panel has
+  named is read in full once.
+
+See [architecture/panel-spec.md](architecture/panel-spec.md) and
+[architecture/frontends.md](architecture/frontends.md).
+
 ## Exit nodes
 
 - **A Mullvad node is set by IP, a tailnet node by DNS name.** The CLI will not

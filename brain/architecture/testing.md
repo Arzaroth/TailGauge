@@ -16,11 +16,11 @@ the last is local and opt-in. No coverage tooling or floor exists in this repo.
 
 ## Specification (`crates/tailgauge-core/tests/specification.rs`)
 
-The behaviour of `panel_spec` and the parsers, around 125 tests grouped by
+The behaviour of `panel_spec` and the parsers, around 130 tests grouped by
 banner comments: parsers, sections, machines and search, header / status /
 traversal, banner and footer, provider registry, NetBird, the bar, expanded
 rows, Headscale, ZeroTier. It resolves panels from captures in
-`tests/fixtures/`: `status.json`, `exit-nodes.txt`, `accounts.json`
+`tests/fixtures/`: `status.json`, `status-light.json` (`--peers=false`), `exit-nodes.txt`, `accounts.json`
 (Tailscale), `headscale-status.json`, `headscale-exit-nodes.txt` (a client on
 Headscale), `netbird-status.json`, `netbird-status-idle.json`,
 `netbird-networks.txt`, and the `zerotier-*.json` captures, at a fixed `NOW`.

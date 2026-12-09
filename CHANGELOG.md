@@ -27,6 +27,22 @@ All notable changes to this project are documented here.
   instead of overlapping, whichever surface or key binding asked for them,
   so nothing lands on the profile a rename has borrowed for a moment. A
   login left waiting in the browser does not hold the others up.
+- **A closed panel polls light.** While the panel is closed, every desktop
+  asks only for what the bar icon and its tooltip draw: Tailscale's status
+  without its peers, and no exit-node list or accounts (ZeroTier skips its
+  peers too; NetBird has no lighter read). On a 4,000-machine tailnet a
+  background poll drops from about 180 ms and 13 MB to about 12 ms and 3 KB.
+  Opening the panel asks for the whole of it at once, and the machines section
+  reads "Loading machines..." until it lands. `tailgauge watch` polls the
+  light status too.
+- **Long machine lists are built as you scroll.** Plasma and Omarchy draw
+  rows through a scrolling list that builds only the rows in sight, GNOME
+  builds machines fifty at a time as the menu scrolls and fills a submenu when
+  it is first opened, and the TUI draws only the rows that fit. Opening a
+  4,000-machine panel on Plasma went from 11 s to a fifth of a second.
+- Every desktop skips an answer identical to the one it already drew.
+- The "Exit node:" line in the Plasma tooltip comes from the panel's bar, so
+  it stays right while the panel is closed.
 
 ### Fixed
 

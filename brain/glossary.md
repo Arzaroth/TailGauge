@@ -78,6 +78,14 @@ that blur it. Back to the root map: [BRAIN.md](BRAIN.md).
   sent as `Ui.active` and winning until the daemon agrees. Absent means "ask
   the daemon"; `false` means "the user just turned it off". See
   [features/connection.md](features/connection.md). Avoid: pending state.
+- **Closed / light panel** - a panel asked for while it is not on screen
+  (`Ui.closed`), read light and resolved with `light: true`: the bar and the
+  header are whole, the lists are not, and an open panel never draws one.
+  Absent `closed` is open. See [decisions.md](decisions.md#0013-a-closed-panel-is-read-light-and-the-core-says-so).
+  Avoid: peersWanted, background poll, lite.
+- **Light read** - a provider's status without its peers
+  (`Backend::light_status`, `Detail::Light`): Tailscale's `--peers=false`,
+  ZeroTier without `peers`, NetBird in full. Avoid: short status, quick read.
 - **Busy** - a row with a command in flight, from the frontend's in-flight ids.
   A control is never disabled for it. Avoid: loading, disabled.
 - **Cursor stop** - an entry in `panel.navigation`, the keyboard traversal

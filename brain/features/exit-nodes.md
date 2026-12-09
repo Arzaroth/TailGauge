@@ -45,6 +45,16 @@ The frontend filters by substring on `searchKey` locally, because a keystroke
 cannot wait on a process ([machines.md](machines.md)); GNOME always asks for
 the picker open since its submenu hides itself.
 
+## In the bar
+
+`bar.exitNode` is the label of the node in use, for the tooltip's
+"Exit node:" line on every desktop: the `exitNode` row's label on a full panel,
+and on a light one (no exit-node list) the name `exit-node.json` remembers for
+that id (`exit_node_in_use`, `gather::remember_exit_node`). A light read whose
+node has no remembered name is read in full once
+(`the_bar_names_the_exit_node_in_use_as_its_row_does`,
+`a_closed_panel_reads_in_full_an_exit_node_it_has_no_name_for`).
+
 ## Setting one
 
 The frontend hands the row's payload back: `tailgauge ctl --provider

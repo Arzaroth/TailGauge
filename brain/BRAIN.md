@@ -75,6 +75,7 @@ pick it up.
 | If you're asking... | Go to |
 |---|---|
 | Where is the panel built? Why can't a frontend decide what to show? | [architecture/panel-spec.md](architecture/panel-spec.md) |
+| Why does a closed panel show no machines? What does `closed` change? | [decisions.md](decisions.md) (0013), [architecture/frontends.md](architecture/frontends.md) |
 | How do I add a section or a row field? | [architecture/panel-spec.md](architecture/panel-spec.md), [architecture/frontends.md](architecture/frontends.md) |
 | What does `parity.rs` forbid, and why did my frontend change fail it? | [architecture/panel-spec.md](architecture/panel-spec.md) |
 | How does the panel notice a change without a daemon? | [architecture/overview.md](architecture/overview.md), [architecture/providers.md](architecture/providers.md) |

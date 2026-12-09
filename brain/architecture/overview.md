@@ -62,10 +62,11 @@ TUI (tui.rs)  calls gather::panel_state + panel_spec in-process on a worker thre
 
 - `gather::panel_state` probes every provider in `PROVIDERS` with
   `selvedge::proc::has`, runs `status --json` for **every installed** provider at
-  once (the bar describes the machine, not the view), then fills the active
+  once (the bar describes the machine, not the view; light, without peers,
+  when the frontend says its panel is `closed`), then fills the active
   provider's peers, self row and exit nodes. Extras run only when the provider
   is running or has the accounts capability, and each only if the capability is
-  there.
+  there; a closed panel skips them. `watch` reads light too.
 - The update banner reads the selvedge cache only (`gather::update_info`); a
   panel never waits on GitHub (e2e `the_panel_never_waits_on_github`). The
   frontends refresh that cache with `tailgauge --check-update` every six hours.
@@ -88,7 +89,7 @@ three desktops:
   watch-ipn`): it wakes on a line carrying one of its backend's
   `event_markers` (`"State"`, `"Prefs"`, `"LoginFinished"`, `"BackendState"`).
   Every other installed provider, and Tailscale without the stream (or once it
-  hangs up), is polled every 2 s on `fingerprint_of_status` over the parsed
+  hangs up), is polled every 2 s on the light status, by `fingerprint_of_status` over the parsed
   status (daemon state, running, needs-login, exit node id, and the id and
   state of each network the status names), so netmap churn never wakes it.
   Each status read is cut off after `gather::READ_LIMIT` (5 s), so one hung
@@ -100,7 +101,10 @@ three desktops:
 - **Poll.** The floor under the watcher: `refreshIntervalSec` /
   `refresh-interval` (default 30, minimum 5), tightened to 3 s while the panel
   is on screen (the `attentive` flag, which parity requires every frontend to
-  set).
+  set). A closed panel's poll sends `closed: true` and gets a light answer
+  (bar and header, no machines, no extras); opening asks for the whole panel
+  at once, and a light answer is never drawn on an open panel
+  ([decision 0013](../decisions.md#0013-a-closed-panel-is-read-light-and-the-core-says-so)).
 - **Settle.** 600 ms after any command finishes, one more refresh (GNOME also
   clears the progress line after `ACTION_STATUS_MS`, 2.2 s).
 
