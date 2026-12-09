@@ -1778,6 +1778,13 @@ fn every_provider_the_registry_calls_drivable_has_what_driving_needs() {
             "{} polls a binary other than the one detection probes",
             provider.id
         );
+        if let Some(light) = provider.backend.light_status() {
+            assert_eq!(
+                light[0], provider.cli,
+                "{} reads its light status from another binary",
+                provider.id
+            );
+        }
         if provider.capabilities.exit_nodes {
             assert!(
                 provider.backend.exit_node_list().is_some(),
@@ -3183,4 +3190,122 @@ fn a_zerotier_network_behind_sso_is_the_row_that_opens_its_login() {
     let homelab = labelled(rows_of(&panel, "networks"), "homelab");
     assert_eq!(homelab.action, "selectNetwork");
     assert!(homelab.payload.get("url").is_none());
+}
+
+// ---- a panel that is not on screen ------------------------------------------
+
+static LIGHT_STATUS: LazyLock<StatusOk> =
+    LazyLock::new(|| match core::parse_status(&fixture("status-light.json")) {
+        core::StatusResult::Ok(status) => *status,
+        other => panic!("the light fixture should parse as a running tailnet, got {other:?}"),
+    });
+
+/// What gather hands the resolver for a closed panel: the light status and
+/// none of the lists only an open panel draws.
+fn light_state() -> PanelState {
+    PanelState {
+        providers: Some(detected(&["tailscale"])),
+        installed: true,
+        running: LIGHT_STATUS.running,
+        active: LIGHT_STATUS.running,
+        needs_login: LIGHT_STATUS.needs_login,
+        helpers: true,
+        self_name: LIGHT_STATUS.self_name.clone(),
+        self_ip: LIGHT_STATUS.self_ip.clone(),
+        self_user_id: LIGHT_STATUS.self_user_id.clone(),
+        self_peer: Some(LIGHT_STATUS.self_peer.clone()),
+        file_sharing: LIGHT_STATUS.file_sharing,
+        peers: LIGHT_STATUS.peers.clone(),
+        own_exit_nodes: LIGHT_STATUS.exit_nodes.clone(),
+        exit_node_id: LIGHT_STATUS.exit_node_id.clone(),
+        exit_node_label: "router".into(),
+        light: true,
+        ..PanelState::default()
+    }
+}
+
+fn summarized(state: PanelState, status: &str) -> PanelState {
+    PanelState {
+        summaries: Some(vec![core::bar::summarize_provider(
+            "tailscale",
+            &core::parse_status(&fixture(status)),
+        )]),
+        ..state
+    }
+}
+
+#[test]
+fn the_light_status_is_everything_the_bar_and_the_header_draw() {
+    assert!(LIGHT_STATUS.peers.is_empty(), "the light read has no peers");
+    assert_eq!(LIGHT_STATUS.exit_node_id, STATUS.exit_node_id);
+
+    let full = resolve(&summarized(
+        PanelState {
+            exit_node_id: STATUS.exit_node_id.clone(),
+            ..state()
+        },
+        "status.json",
+    ));
+    let light = resolve(&summarized(light_state(), "status-light.json"));
+
+    assert!(light.light && !full.light);
+    assert_eq!(
+        light.bar, full.bar,
+        "the bar describes the machine either way"
+    );
+    assert_eq!(light.header, full.header);
+    assert_eq!(
+        section(&light, "self").rows,
+        section(&full, "self").rows,
+        "this device comes off Self, which the light read keeps"
+    );
+}
+
+#[test]
+fn a_light_panel_says_its_machines_are_loading_rather_than_absent() {
+    let light = resolve(&light_state());
+    let machines = section(&light, "machines");
+    assert!(machines.visible);
+    assert!(machines.rows.is_empty());
+    assert_eq!(machines.empty, "Loading machines...");
+
+    // Even a provider that has no light read and answered in full.
+    let netbird_like = resolve(&PanelState {
+        peers: STATUS.peers.clone(),
+        ..light_state()
+    });
+    assert!(section(&netbird_like, "machines").rows.is_empty());
+
+    let full = resolve(&state());
+    assert_eq!(section(&full, "machines").empty, "No other machines found.");
+}
+
+#[test]
+fn the_bar_names_the_exit_node_in_use_as_its_row_does() {
+    let full = resolve(&state());
+    let current = section(&full, "exitNodes")
+        .rows
+        .iter()
+        .find(|r| r.kind == "exitNode" && r.current)
+        .expect("the fixture routes through an exit node");
+    assert_eq!(full.bar.exit_node, current.label);
+    assert_eq!(full.bar.exit_node, "router");
+
+    // A light panel has no row to read it from, and carries what the last
+    // full one called it.
+    assert_eq!(resolve(&light_state()).bar.exit_node, "router");
+    let none = PanelState {
+        exit_node_id: String::new(),
+        ..light_state()
+    };
+    assert_eq!(resolve(&none).bar.exit_node, "", "no exit node, no name");
+    let off = PanelState {
+        active: false,
+        ..light_state()
+    };
+    assert_eq!(
+        resolve(&off).bar.exit_node,
+        "",
+        "off routes through nothing"
+    );
 }

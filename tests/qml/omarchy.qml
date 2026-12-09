@@ -176,6 +176,29 @@ Item {
                 check.equal("asked with the new provider",
                             JSON.parse(after.command[after.command.length - 1]).activeProviderId,
                             "netbird")
+
+            // A closed panel asks for the bar alone. One opened mid poll never
+            // draws that answer, which has no machines, and asks for the whole
+            // panel behind it.
+            settle(panelJson)
+            Registry.clear()
+            service.attentive = false
+            service.refresh()
+            var lightAsk = Registry.find("panel --json")
+            check.equal("a closed panel asks for a light panel",
+                        lightAsk ? JSON.parse(lightAsk.command[lightAsk.command.length - 1]).closed : null,
+                        true)
+            service.attentive = true
+            var light = JSON.parse(panelJson)
+            light.light = true
+            light.header.title = "asked while closed"
+            if (lightAsk) lightAsk.answer(JSON.stringify(light), "", 0)
+            check.ok("an open panel never draws a light answer",
+                     service.panel.header.title !== "asked while closed")
+            var fullAsk = Registry.find("panel --json")
+            check.ok("opening asked for the whole panel behind it",
+                     fullAsk !== null && fullAsk.running
+                     && JSON.parse(fullAsk.command[fullAsk.command.length - 1]).closed === false)
         })
     }
 }

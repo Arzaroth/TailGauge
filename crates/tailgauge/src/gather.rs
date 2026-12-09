@@ -818,6 +818,17 @@ mod tests {
     }
 
     #[test]
+    fn a_frontend_that_never_says_its_panel_is_closed_gets_the_whole_panel() {
+        let ui: Ui = serde_json::from_str("{}").expect("an empty object is a valid UI state");
+        assert!(
+            !ui.closed,
+            "absent is open, which is what every older frontend means"
+        );
+        let closed: Ui = serde_json::from_str(r#"{"closed":true}"#).expect("closed");
+        assert!(closed.closed);
+    }
+
+    #[test]
     fn the_optimistic_toggle_is_absent_rather_than_false() {
         // `false` means "the user just turned it off"; absent means "ask the
         // daemon". Reading one as the other makes a panel that never connects.

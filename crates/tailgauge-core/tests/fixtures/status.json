@@ -14,6 +14,7 @@
     "2002": {"ID": 2002, "DisplayName": "Bob"},
     "3003": {"ID": 3003, "LoginName": "tagged-devices"}
   },
+  "ExitNodeStatus": {"ID": "nRouterCNTRL", "Online": true, "TailscaleIPs": ["100.64.0.3/32"]},
   "Peer": {
     "nodekey:01": {
       "HostName": "laptop", "DNSName": "laptop.example.ts.net.", "UserID": 1001,
