@@ -441,6 +441,145 @@ Item {
         onTriggered: full.phraseIndex = full.phraseIndex + 1
     }
 
+    // ---- rows ---------------------------------------------------------------
+
+    // One resolved row and, when it is expanded, its children. Everything it
+    // shows comes off `modelData`; this component only picks the widgets.
+    component RowGroup: ColumnLayout {
+        id: rowGroup
+        property var modelData: null
+
+        readonly property bool isPicker: !!modelData && modelData.kind === "mullvadPicker"
+        readonly property bool isEmpty: !!modelData && modelData.kind === "empty"
+        readonly property bool isSearch: !!modelData && modelData.kind === "machineSearch"
+        readonly property bool isRenaming: !!modelData && full.renamingRowId !== ""
+            && String(modelData.id) === full.renamingRowId
+
+        // The row a query excludes goes with its wrapper,
+        // or the list keeps the gap where it stood.
+        visible: full.rowVisible(rowGroup.modelData)
+        Layout.fillWidth: true
+        spacing: Kirigami.Units.smallSpacing
+
+        PlasmaComponents3.Label {
+            visible: rowGroup.isEmpty
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
+            text: rowGroup.modelData ? rowGroup.modelData.label : ""
+            color: full.dimColor
+            font: Kirigami.Theme.smallFont
+        }
+
+        PlasmaComponents3.TextField {
+            visible: rowGroup.isSearch
+            Layout.fillWidth: true
+            placeholderText: rowGroup.isSearch ? rowGroup.modelData.searchPlaceholder : ""
+            text: full.machineQuery
+            onTextChanged: full.machineQuery = text
+            Keys.onPressed: (event) => {
+                if (event.key === Qt.Key_Escape) {
+                    if (text !== "") text = ""
+                    else full.forceActiveFocus()
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
+                    full.moveCursor(event.key === Qt.Key_Down ? 1 : -1)
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    full.activateCursor()
+                    event.accepted = true
+                }
+            }
+        }
+
+        PlasmaComponents3.TextField {
+            id: renameField
+            visible: rowGroup.isRenaming
+            Layout.fillWidth: true
+            text: rowGroup.isRenaming ? full.renameDraft : ""
+            onTextChanged: if (rowGroup.isRenaming) full.renameDraft = text
+            onVisibleChanged: if (visible) Qt.callLater(() => renameField.takeFocus())
+            Component.onCompleted: if (visible) Qt.callLater(() => renameField.takeFocus())
+
+            function takeFocus() {
+                forceActiveFocus()
+                if (full.renameFresh) selectAll()
+                full.renameFresh = false
+            }
+            Keys.onPressed: (event) => {
+                if (event.key === Qt.Key_Escape) {
+                    full.cancelRename()
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    full.finishRename()
+                    event.accepted = true
+                }
+            }
+        }
+
+        PanelRowView {
+            visible: !rowGroup.isEmpty && !rowGroup.isSearch && !rowGroup.isRenaming
+            Layout.fillWidth: true
+            row: rowGroup.modelData
+            register: full.registerRow
+            cursorActive: full.cursorActive
+            cursorRowId: full.cursorRowId()
+            dimColor: full.dimColor
+            onActivated: full.dispatch(rowGroup.modelData)
+            onHoveredRow: full.focusRow(rowGroup.modelData.id)
+            onActionTriggered: (actionId) => full.rowAction(rowGroup.modelData, actionId)
+            onCopyRequested: (kind) => full.copyOption(rowGroup.modelData, kind)
+        }
+
+        PlasmaComponents3.TextField {
+            visible: rowGroup.isPicker && rowGroup.modelData.expanded
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            placeholderText: rowGroup.isPicker ? rowGroup.modelData.searchPlaceholder : ""
+            text: full.mullvadQuery
+            onTextChanged: full.mullvadQuery = text
+            onVisibleChanged: if (visible) Qt.callLater(() => forceActiveFocus())
+            Keys.onPressed: (event) => {
+                if (event.key === Qt.Key_Escape) {
+                    full.mullvadPickerOpen = false
+                    full.forceActiveFocus()
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
+                    full.moveCursor(event.key === Qt.Key_Down ? 1 : -1)
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    full.activateCursor()
+                    event.accepted = true
+                }
+            }
+        }
+
+        // One level of nesting is all the model ever emits,
+        // so the children render through the same view
+        // without the component having to recurse.
+        Repeater {
+            model: rowGroup.modelData && rowGroup.modelData.expanded
+                ? rowGroup.modelData.children.length : 0
+
+            PanelRowView {
+                id: childView
+                required property int index
+                visible: full.rowVisible(childView.row)
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.gridUnit
+                row: rowGroup.modelData
+                    ? (rowGroup.modelData.children[childView.index] || null) : null
+                register: full.registerRow
+                cursorActive: full.cursorActive
+                cursorRowId: full.cursorRowId()
+                dimColor: full.dimColor
+                onActivated: full.dispatch(childView.row)
+                onHoveredRow: full.focusRow(childView.row.id)
+                onCopyRequested: (kind) => full.copyOption(childView.row, kind)
+            }
+        }
+    }
+
     // ---- layout -------------------------------------------------------------
 
     QQC2.ScrollView {
@@ -609,141 +748,12 @@ Item {
                     Repeater {
                         model: sectionView.modelData ? sectionView.modelData.rows.length : 0
 
-                        ColumnLayout {
-                            id: rowGroup
+                        RowGroup {
                             required property int index
                             // A shrinking list can evaluate this before the
-                            // delegate goes, so every reader below takes null.
-                            readonly property var modelData: sectionView.modelData
-                                ? (sectionView.modelData.rows[rowGroup.index] || null) : null
-
-                            readonly property bool isPicker: !!modelData && modelData.kind === "mullvadPicker"
-                            readonly property bool isEmpty: !!modelData && modelData.kind === "empty"
-                            readonly property bool isSearch: !!modelData && modelData.kind === "machineSearch"
-                            readonly property bool isRenaming: !!modelData && full.renamingRowId !== ""
-                                && String(modelData.id) === full.renamingRowId
-
-                            // The row a query excludes goes with its wrapper,
-                            // or the list keeps the gap where it stood.
-                            visible: full.rowVisible(rowGroup.modelData)
-                            Layout.fillWidth: true
-                            spacing: Kirigami.Units.smallSpacing
-
-                            PlasmaComponents3.Label {
-                                visible: rowGroup.isEmpty
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                textFormat: Text.PlainText
-                                text: rowGroup.modelData ? rowGroup.modelData.label : ""
-                                color: full.dimColor
-                                font: Kirigami.Theme.smallFont
-                            }
-
-                            PlasmaComponents3.TextField {
-                                visible: rowGroup.isSearch
-                                Layout.fillWidth: true
-                                placeholderText: rowGroup.isSearch ? rowGroup.modelData.searchPlaceholder : ""
-                                text: full.machineQuery
-                                onTextChanged: full.machineQuery = text
-                                Keys.onPressed: (event) => {
-                                    if (event.key === Qt.Key_Escape) {
-                                        if (text !== "") text = ""
-                                        else full.forceActiveFocus()
-                                        event.accepted = true
-                                    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
-                                        full.moveCursor(event.key === Qt.Key_Down ? 1 : -1)
-                                        event.accepted = true
-                                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                        full.activateCursor()
-                                        event.accepted = true
-                                    }
-                                }
-                            }
-
-                            PlasmaComponents3.TextField {
-                                id: renameField
-                                visible: rowGroup.isRenaming
-                                Layout.fillWidth: true
-                                text: rowGroup.isRenaming ? full.renameDraft : ""
-                                onTextChanged: if (rowGroup.isRenaming) full.renameDraft = text
-                                onVisibleChanged: if (visible) Qt.callLater(() => {
-                                    renameField.forceActiveFocus()
-                                    if (full.renameFresh) renameField.selectAll()
-                                    full.renameFresh = false
-                                })
-                                Component.onCompleted: if (visible) Qt.callLater(() => renameField.forceActiveFocus())
-                                Keys.onPressed: (event) => {
-                                    if (event.key === Qt.Key_Escape) {
-                                        full.cancelRename()
-                                        event.accepted = true
-                                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                        full.finishRename()
-                                        event.accepted = true
-                                    }
-                                }
-                            }
-
-                            PanelRowView {
-                                visible: !rowGroup.isEmpty && !rowGroup.isSearch && !rowGroup.isRenaming
-                                Layout.fillWidth: true
-                                row: rowGroup.modelData
-                                register: full.registerRow
-                                cursorActive: full.cursorActive
-                                cursorRowId: full.cursorRowId()
-                                dimColor: full.dimColor
-                                onActivated: full.dispatch(rowGroup.modelData)
-                                onHoveredRow: full.focusRow(rowGroup.modelData.id)
-                                onActionTriggered: (actionId) => full.rowAction(rowGroup.modelData, actionId)
-                                onCopyRequested: (kind) => full.copyOption(rowGroup.modelData, kind)
-                            }
-
-                            PlasmaComponents3.TextField {
-                                visible: rowGroup.isPicker && rowGroup.modelData.expanded
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Kirigami.Units.gridUnit
-                                placeholderText: rowGroup.isPicker ? rowGroup.modelData.searchPlaceholder : ""
-                                text: full.mullvadQuery
-                                onTextChanged: full.mullvadQuery = text
-                                onVisibleChanged: if (visible) Qt.callLater(() => forceActiveFocus())
-                                Keys.onPressed: (event) => {
-                                    if (event.key === Qt.Key_Escape) {
-                                        full.mullvadPickerOpen = false
-                                        full.forceActiveFocus()
-                                        event.accepted = true
-                                    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
-                                        full.moveCursor(event.key === Qt.Key_Down ? 1 : -1)
-                                        event.accepted = true
-                                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                        full.activateCursor()
-                                        event.accepted = true
-                                    }
-                                }
-                            }
-
-                            // One level of nesting is all the model ever emits,
-                            // so the children render through the same view
-                            // without the component having to recurse.
-                            Repeater {
-                                model: rowGroup.modelData && rowGroup.modelData.expanded
-                                    ? rowGroup.modelData.children.length : 0
-
-                                PanelRowView {
-                                    id: childView
-                                    required property int index
-                                    visible: full.rowVisible(childView.row)
-                                    Layout.fillWidth: true
-                                    Layout.leftMargin: Kirigami.Units.gridUnit
-                                    row: rowGroup.modelData
-                                        ? (rowGroup.modelData.children[childView.index] || null) : null
-                                    register: full.registerRow
-                                    cursorActive: full.cursorActive
-                                    cursorRowId: full.cursorRowId()
-                                    dimColor: full.dimColor
-                                    onActivated: full.dispatch(childView.row)
-                                    onHoveredRow: full.focusRow(childView.row.id)
-                                    onCopyRequested: (kind) => full.copyOption(childView.row, kind)
-                                }
-                            }
+                            // delegate goes, so every reader takes null.
+                            modelData: sectionView.modelData
+                                ? (sectionView.modelData.rows[index] || null) : null
                         }
                     }
                 }
