@@ -352,6 +352,32 @@ Panel {
     rowItems = items
   }
 
+  // The views that build only the rows on screen, asked to bring one there
+  // when the cursor reaches a row they have not built.
+  property var rowLists: []
+
+  function registerList(view, claim) {
+    var lists = rowLists.filter(function (other) { return other !== view })
+    if (claim) lists.push(view)
+    rowLists = lists
+  }
+
+  function listStart(section) {
+    if (!section) return 0
+    var rows = section.rows
+    for (var i = 0; i < rows.length; i++)
+      if (rows[i].searchScope === "machines" && rows[i].searchKey !== "") return i
+    return rows.length
+  }
+
+  function listRows(section, start) {
+    var out = []
+    if (!section) return out
+    for (var i = start; i < section.rows.length; i++)
+      if (searchMatches(section.rows[i])) out.push(i)
+    return out
+  }
+
   function openCopyMenuFor(id) {
     var item = rowItems[id]
     if (item && item.openCopyMenu) item.openCopyMenu()
@@ -368,8 +394,15 @@ Panel {
     cursorIndex = navIndexOf(id)
   }
 
-  function scrollCursorIntoView() {
+  function scrollCursorIntoView(revealed) {
     var item = rowItems[cursorRowId]
+    if (!item && !revealed) {
+      for (var l = 0; l < rowLists.length; l++) {
+        if (!rowLists[l].reveal(cursorRowId)) continue
+        Qt.callLater(function () { root.scrollCursorIntoView(true) })
+        return
+      }
+    }
     if (!panelFlick || !item) return
     Qt.callLater(function () {
       if (!item) return
@@ -688,6 +721,10 @@ Panel {
               required property int index
               readonly property var modelData: root.panel.sections[sectionView.index]
               readonly property bool isChips: !!modelData && modelData.id === "providers"
+              readonly property int listStart: root.listStart(modelData)
+              // Indices of the listed rows the query leaves, so the view's
+              // count only moves when that set does.
+              readonly property var listRows: root.listRows(modelData, listStart)
 
               width: column.width
               visible: !!modelData && modelData.visible
@@ -760,7 +797,7 @@ Panel {
 
               Repeater {
                 model: sectionView.modelData && !sectionView.isChips
-                  ? sectionView.modelData.rows.length : 0
+                  ? sectionView.listStart : 0
 
                 RowGroup {
                   required property int index
@@ -769,6 +806,40 @@ Panel {
                   // goes, so every reader tolerates null.
                   modelData: sectionView.modelData
                     ? (sectionView.modelData.rows[index] || null) : null
+                }
+              }
+
+              // The machines, in a view that only builds the rows it shows: a
+              // tailnet of thousands was thousands of rows.
+              ListView {
+                id: rowList
+                visible: count > 0
+                width: sectionView.width
+                height: Math.min(contentHeight, Style.space(300))
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                spacing: Style.space(6)
+                model: sectionView.isChips ? 0 : sectionView.listRows.length
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                function reveal(id) {
+                  var rows = sectionView.modelData ? sectionView.modelData.rows : []
+                  for (var i = 0; i < sectionView.listRows.length; i++) {
+                    if (rows[sectionView.listRows[i]].id !== id) continue
+                    positionViewAtIndex(i, ListView.Contain)
+                    return true
+                  }
+                  return false
+                }
+                Component.onCompleted: root.registerList(rowList, true)
+                Component.onDestruction: root.registerList(rowList, false)
+
+                delegate: RowGroup {
+                  required property int index
+                  width: rowList.width
+                  modelData: sectionView.modelData
+                    ? (sectionView.modelData.rows[sectionView.listRows[index]] || null) : null
                 }
               }
             }
