@@ -191,6 +191,26 @@ mod tests {
     }
 
     #[test]
+    fn only_a_shared_label_gives_way_to_the_login() {
+        let on = |id: &str, tailnet: &str, login: &str| Account {
+            id: id.into(),
+            nickname: Some(login.into()),
+            tailnet: Some(tailnet.into()),
+            account: Some(login.into()),
+            ..Account::default()
+        };
+        let accounts = [
+            on("1", "example.com", "ada@example.com"),
+            on("2", "example.com", "admin@example.com"),
+            on("3", "lab.example.com", "ada@example.com"),
+        ];
+        assert_eq!(
+            account_labels(&accounts),
+            ["ada@example.com", "admin@example.com", "lab.example.com"]
+        );
+    }
+
+    #[test]
     fn a_label_falls_through_to_whatever_is_left() {
         let by_id = Account {
             id: "9".into(),

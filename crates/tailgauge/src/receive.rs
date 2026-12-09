@@ -249,6 +249,28 @@ mod tests {
     }
 
     #[test]
+    fn staging_that_is_not_a_directory_is_refused() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("not-a-dir");
+        let staging = dir.join(STAGING);
+        std::fs::write(&staging, b"").unwrap();
+        std::fs::set_permissions(&staging, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(make_staging(&staging).is_err());
+        let mode = std::fs::metadata(&staging).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o644, "a file in the way keeps its mode");
+
+        std::fs::remove_file(&staging).unwrap();
+        let elsewhere = dir.join("elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap();
+        std::fs::set_permissions(&elsewhere, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &staging).unwrap();
+        assert!(make_staging(&staging).is_err());
+        let mode = std::fs::metadata(&elsewhere).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o755, "a link is not followed");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn the_downloads_directory_is_shortened_for_the_notification() {
         let home = std::env::var("HOME").unwrap_or_default();
         if home.is_empty() {
