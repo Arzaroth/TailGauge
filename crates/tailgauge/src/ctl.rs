@@ -424,6 +424,11 @@ pub fn rename_account(provider: &ProviderDescriptor, account_id: &str, name: &st
     if name.is_empty() {
         return Outcome::Failed(format!("{account_id} needs a name that is not blank"));
     }
+    if name.chars().any(char::is_control) {
+        return Outcome::Failed(format!(
+            "{account_id} needs a name on one line, without control characters"
+        ));
+    }
     let Some(set) = provider.backend.rename_account(name) else {
         return Outcome::Failed(format!("{} has no profiles to rename", provider.label));
     };
@@ -830,5 +835,22 @@ mod tests {
             why(rename_account(tailscale(), "", "work")),
             "no profile to rename"
         );
+    }
+
+    #[test]
+    fn a_name_with_a_control_character_is_refused_before_anything_runs() {
+        for name in [
+            "home\nlab",
+            "home\rlab",
+            "home\tlab",
+            "\u{1b}[31mred",
+            "nul\0",
+        ] {
+            assert_eq!(
+                why(rename_account(tailscale(), "aaaa", name)),
+                "aaaa needs a name on one line, without control characters",
+                "{name:?}"
+            );
+        }
     }
 }

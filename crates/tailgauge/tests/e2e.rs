@@ -1124,6 +1124,15 @@ fn a_rename_that_fails_still_comes_back_and_says_so() {
         3,
         "nothing ran for a blank name"
     );
+
+    let (code, _, stderr) = machine.run(&["ctl", "rename-account", "bbbb", "--", "two\nlines"]);
+    assert_ne!(code, 0);
+    assert!(stderr.contains("without control characters"), "{stderr}");
+    assert_eq!(
+        machine.profile_calls().len(),
+        3,
+        "nothing ran for a name on two lines"
+    );
 }
 
 #[test]
