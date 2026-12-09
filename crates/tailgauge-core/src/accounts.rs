@@ -83,11 +83,34 @@ pub fn parse_accounts(raw: &str) -> AccountsResult {
         accounts.push(account);
     }
 
+    let selected_account_label = account_labels(&accounts)
+        .into_iter()
+        .zip(&accounts)
+        .find(|(_, a)| a.selected == Some(true))
+        .map(|(label, _)| label)
+        .unwrap_or_default();
     AccountsResult {
         selected_account_id: selected.as_ref().map(|a| a.id.clone()).unwrap_or_default(),
-        selected_account_label: selected.as_ref().map(account_label).unwrap_or_default(),
+        selected_account_label,
         accounts,
     }
+}
+
+/// Every account's label, with a label two of them share replaced by the
+/// login, so profiles of different people on one tailnet still read apart.
+pub fn account_labels(accounts: &[Account]) -> Vec<String> {
+    let labels: Vec<String> = accounts.iter().map(account_label).collect();
+    labels
+        .iter()
+        .zip(accounts)
+        .map(|(label, account)| {
+            let shared = labels.iter().filter(|other| *other == label).count() > 1;
+            match account.account.as_deref() {
+                Some(login) if shared && !login.is_empty() => login.to_string(),
+                _ => label.clone(),
+            }
+        })
+        .collect()
 }
 
 /// What to call an account, in the order a person would recognise it.

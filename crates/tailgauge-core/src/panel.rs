@@ -714,12 +714,13 @@ fn connections_section(state: &PanelState) -> PanelSection {
             ..PanelRow::default()
         });
     }
-    for account in &state.accounts {
+    let labels = crate::accounts::account_labels(&state.accounts);
+    for (account, label) in state.accounts.iter().zip(labels) {
         let selected = account.selected == Some(true);
         rows.push(PanelRow {
             id: format!("account:{}", account.id),
             kind: "account".into(),
-            label: crate::accounts::account_label(account),
+            label,
             icon: if selected {
                 "checkmark-symbolic"
             } else {
