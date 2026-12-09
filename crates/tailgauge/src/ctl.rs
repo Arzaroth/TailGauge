@@ -124,6 +124,11 @@ fn connected_line(self_name: &str, self_ip: &str) -> String {
 }
 
 pub fn up(provider: &ProviderDescriptor) -> Outcome {
+    let _lock = profile_lock(provider);
+    up_holding_the_lock(provider)
+}
+
+fn up_holding_the_lock(provider: &ProviderDescriptor) -> Outcome {
     let Switch::Connection { up: argv, .. } = provider.backend.switch() else {
         return rejoin(provider);
     };
@@ -213,6 +218,11 @@ fn login_url(line: &str) -> Option<String> {
 }
 
 pub fn down(provider: &ProviderDescriptor) -> Outcome {
+    let _lock = profile_lock(provider);
+    down_holding_the_lock(provider)
+}
+
+fn down_holding_the_lock(provider: &ProviderDescriptor) -> Outcome {
     let Switch::Connection { down: argv, .. } = provider.backend.switch() else {
         return leave_all(provider);
     };
@@ -309,15 +319,18 @@ fn switch_network(provider: &ProviderDescriptor, network_id: &str, join: bool) -
 }
 
 pub fn toggle(provider: &ProviderDescriptor) -> Outcome {
+    // One lock for the read and the change: a flock is per open file, so
+    // calling `up` or `down` here would wait on this very lock.
+    let _lock = profile_lock(provider);
     let core::StatusResult::Ok(status) = read(provider) else {
         return Outcome::Failed(unanswered(provider));
     };
     // Not `on && down || up`: a failed `down` would fall through and turn it
     // back on again.
     if status.running {
-        down(provider)
+        down_holding_the_lock(provider)
     } else {
-        up(provider)
+        up_holding_the_lock(provider)
     }
 }
 
@@ -376,7 +389,7 @@ fn requested_node(target: &str) -> &str {
 }
 
 /// Held while anything changes which profile is selected, or acts on the
-/// selected one. Renaming a profile that is not selected switches to it and
+/// selected one: up, down, toggle, a switch, an exit node and a rename. Renaming a profile that is not selected switches to it and
 /// back, and a switch or an exit node landing in between would act on the
 /// wrong profile: every frontend runs these through here, so they queue here.
 /// Without a lock the command still runs: it is one more race, not a reason
