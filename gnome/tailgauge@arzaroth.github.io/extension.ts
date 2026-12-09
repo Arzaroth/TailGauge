@@ -19,6 +19,7 @@ const RECENT_MULLVAD_LIMIT = 5;
 const PHRASE_INTERVAL_MS = 2800;
 const SCROLL_WORK_AREA_SHARE = 0.6;
 const SCROLL_MIN_HEIGHT = 200;
+const MACHINE_BATCH = 50;
 
 // A resolved row is carried on the menu item built from it, and the shell's own
 // _delegate convention is how an actor points back at that item. Neither is in
@@ -39,6 +40,10 @@ type RowSection = PopupMenu.PopupMenuSection;
 // `fresh` until the entry first takes focus: only then is the name selected,
 // or a rebuild mid-typing would select the draft for the next key to replace.
 type Rename = {rowId: string; accountId: string; original: string; draft: string; fresh: boolean};
+
+// The machine rows, built a batch at a time as the list scrolls: a tailnet of
+// thousands is thousands of menu items, each a submenu, on every rebuild.
+type MachineList = {section: RowSection; rows: Panel.PanelRow[]; items: RowItem[]; query: string};
 
 // _getMenuItems() is typed for the shell's own uses; every item this panel puts
 // in a section is one of ours.
@@ -296,6 +301,8 @@ class TailGaugeIndicator extends PanelMenu.Button {
     declare _rename: Rename | null;
     declare _renameItem: PopupMenu.PopupBaseMenuItem | null;
     declare _sections: Map<string, {header: PopupMenu.PopupSeparatorMenuItem; section: RowSection}>;
+    declare _machines: MachineList | null;
+    declare _fillIdleId: number;
     declare _panelIcon: InstanceType<typeof TailGaugeIcon>;
     declare _panelCount: St.Label;
     declare _panelLabel: St.Label;
@@ -340,6 +347,8 @@ class TailGaugeIndicator extends PanelMenu.Button {
         this._rename = null;
         this._renameItem = null;
         this._sections = new Map<string, {header: PopupMenu.PopupSeparatorMenuItem; section: RowSection}>();
+        this._machines = null;
+        this._fillIdleId = 0;
 
         const panelBox = box(false, {style_class: 'panel-status-menu-box tailgauge-panel'});
         this._panelIcon = new TailGaugeIcon({width: 16, height: 16, y_align: Clutter.ActorAlign.CENTER});
@@ -446,6 +455,9 @@ class TailGaugeIndicator extends PanelMenu.Button {
         });
         (this._scroll as unknown as Loose)._delegate = this._scrolled;
         this._menu.box.add_child(this._scroll);
+        const adjustment = verticalAdjustment(this._scroll);
+        adjustment.connect('notify::value', () => this._fillMachinesNearEnd());
+        adjustment.connect('notify::upper', () => this._fillMachinesNearEnd());
 
         // Every section the binary emits, in the order it emits them. A
         // section with no slot here is dropped by _rebuildSections, which is
@@ -588,6 +600,8 @@ class TailGaugeIndicator extends PanelMenu.Button {
             for (const item of menuItems(section))
                 this._applyRow(item, byId);
         }
+        if (this._machines)
+            this._machines.rows = this._machines.rows.map(row => byId.get(row.id) ?? row);
     }
 
     _applyRow(item: RowItem, byId: Map<string, Panel.PanelRow>): void {
@@ -629,8 +643,13 @@ class TailGaugeIndicator extends PanelMenu.Button {
     // A scope whose query matches nothing draws its keyless row instead, which
     // is the message the model wrote for exactly that case.
     _applySearch(): void {
+        if (this._machines && this._machines.query !== this._searchQuery('machines'))
+            this._fillMachines(0);
+
         const filtered: {item: RowItem; row: Panel.PanelRow}[] = [];
         const matched = new Set<string>();
+        if (this._machines?.rows.some(row => this._searchMatches(row)))
+            matched.add('machines');
 
         const collect = (items: RowItem[]): void => {
             for (const item of items) {
@@ -659,6 +678,8 @@ class TailGaugeIndicator extends PanelMenu.Button {
         this._machineEntry = null;
         this._mullvadEntry = null;
         this._renameItem = null;
+        const previous = this._machines;
+        this._machines = null;
         for (const section of panel.sections) {
             const slot = this._sections.get(section.id);
             if (!slot)
@@ -673,8 +694,15 @@ class TailGaugeIndicator extends PanelMenu.Button {
                     section.empty, {reactive: false, can_focus: false}));
                 continue;
             }
-            for (const row of section.rows)
-                slot.section.addMenuItem(this._renderRow(row));
+            const machines: Panel.PanelRow[] = [];
+            for (const row of section.rows) {
+                if (row.searchScope === 'machines' && row.searchKey !== '')
+                    machines.push(row);
+                else
+                    slot.section.addMenuItem(this._renderRow(row));
+            }
+            if (machines.length > 0)
+                this._machines = {section: slot.section, rows: machines, items: [], query: ''};
         }
         // A query left behind by the field that set it would filter a list with
         // nothing on screen left to clear it.
@@ -682,9 +710,49 @@ class TailGaugeIndicator extends PanelMenu.Button {
             this._machineQuery = '';
         if (!this._mullvadEntry)
             this._mullvadQuery = '';
+        // As far down as the list was built, so a rebuild keeps the scroll.
+        const query = this._searchQuery('machines');
+        this._fillMachines(previous && previous.query === query ? previous.items.length : 0);
         this._applySearch();
         if (this._rename)
             this._openRename();
+    }
+
+    // The next batch of machines the query leaves, or at least `atLeast` of
+    // them. A query other than the one the list was built for starts it over.
+    _fillMachines(atLeast: number): void {
+        const machines = this._machines;
+        if (!machines)
+            return;
+        const query = this._searchQuery('machines');
+        if (machines.query !== query) {
+            for (const item of machines.items)
+                item.destroy();
+            machines.items = [];
+            machines.query = query;
+        }
+        const target = Math.max(atLeast, machines.items.length + MACHINE_BATCH);
+        const matching = machines.rows.filter(row => this._searchMatches(row));
+        for (const row of matching.slice(machines.items.length, target)) {
+            const item = this._renderRow(row);
+            machines.section.addMenuItem(item);
+            machines.items.push(item);
+        }
+    }
+
+    // Within a page of the end, so the rows are there before the scroll or
+    // the key focus reaches them. On idle: the adjustment moves while the
+    // scroll view is being allocated, when adding rows cannot relayout.
+    _fillMachinesNearEnd(): void {
+        if (this._fillIdleId || !this._machines || !this._menu.isOpen)
+            return;
+        this._fillIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._fillIdleId = 0;
+            const adjustment = verticalAdjustment(this._scroll);
+            if (this._menu.isOpen && adjustment.value + 2 * adjustment.page_size >= adjustment.upper)
+                this._fillMachines(0);
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _renderRow(row: Panel.PanelRow): RowItem {
@@ -868,6 +936,25 @@ class TailGaugeIndicator extends PanelMenu.Button {
             });
         }
 
+        if (row.kind === 'mullvadPicker') {
+            this._fillSubmenu(item, row);
+            return item;
+        }
+        // Filled the first time it opens: a closed submenu is never seen, and
+        // every machine is one.
+        const placeholder = new PopupMenu.PopupMenuItem('', {reactive: false, can_focus: false});
+        item.menu.addMenuItem(placeholder);
+        const openId = item.menu.connect('open-state-changed', (_menu, open) => {
+            if (!open)
+                return;
+            item.menu.disconnect(openId);
+            placeholder.destroy();
+            this._fillSubmenu(item, item._row ?? row);
+        });
+        return item;
+    }
+
+    _fillSubmenu(item: RowItem & PopupMenu.PopupSubMenuMenuItem, row: Panel.PanelRow): void {
         for (const option of row.copyOptions) {
             const copyItem = new PopupMenu.PopupMenuItem(option.label);
             copyItem.add_child(new St.Icon({
@@ -894,8 +981,6 @@ class TailGaugeIndicator extends PanelMenu.Button {
 
         for (const child of row.children)
             item.menu.addMenuItem(this._renderRow(child));
-
-        return item;
     }
 
     // The sublabel rides on the trailing edge of the row rather than under it:
@@ -1071,6 +1156,10 @@ class TailGaugeIndicator extends PanelMenu.Button {
 
     override destroy(): void {
         this._stopPhrases();
+        if (this._fillIdleId) {
+            GLib.Source.remove(this._fillIdleId);
+            this._fillIdleId = 0;
+        }
         if (this._keyFocusId) {
             global.stage.disconnect(this._keyFocusId);
             this._keyFocusId = 0;
