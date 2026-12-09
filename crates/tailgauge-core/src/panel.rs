@@ -714,6 +714,9 @@ fn connections_section(state: &PanelState) -> PanelSection {
             ..PanelRow::default()
         });
     }
+    let renamable = providers::provider_supports(state, Capability::Accounts)
+        && providers::active_provider(state)
+            .is_some_and(|p| p.backend.rename_account("").is_some());
     let labels = crate::accounts::account_labels(&state.accounts);
     for (account, label) in state.accounts.iter().zip(labels) {
         let selected = account.selected == Some(true);
@@ -735,7 +738,18 @@ fn connections_section(state: &PanelState) -> PanelSection {
             action: "switchAccount".into(),
             current: selected,
             bold: selected,
-            busy: state.switching_account_id == account.id,
+            busy: state.switching_account_id == account.id
+                || state.renaming_account_id == account.id,
+            actions: if renamable {
+                vec![RowAction::new(
+                    "rename",
+                    "Rename",
+                    "document-edit-symbolic",
+                    "\u{f03eb}",
+                )]
+            } else {
+                Vec::new()
+            },
             payload: payload(account),
             ..PanelRow::default()
         });

@@ -130,6 +130,12 @@ pub trait Backend: Sync + std::fmt::Debug {
         None
     }
 
+    /// Name the selected profile. Only that one: a profile that is not
+    /// selected is switched to first, and switched away from after.
+    fn rename_account(&self, _nickname: &str) -> Option<Vec<String>> {
+        None
+    }
+
     fn set_exit_node(&self, _target: &str) -> Option<Vec<String>> {
         None
     }
