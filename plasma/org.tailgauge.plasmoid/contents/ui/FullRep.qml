@@ -23,6 +23,13 @@ Item {
     property string machineQuery: ""
     property string expandedPeerId: ""
     property int phraseIndex: 0
+    // The row being renamed, and what has been typed so far: kept here rather
+    // than in the field, so a redraw that hands the field another delegate
+    // cannot take the draft with it.
+    property string renamingRowId: ""
+    property string renamingAccountId: ""
+    property string renameDraft: ""
+    property string renameOriginal: ""
 
     // Everything the panel shows is decided by the binary: which sections
     // exist, their order, their rows, every label, and the cursor's traversal
@@ -182,6 +189,7 @@ Item {
     onCursorIndexChanged: _pinnedRowId = cursorRowId()
     onPanelChanged: {
         dropOrphanedQueries()
+        if (renamingRowId !== "" && !_drawn(renamingRowId)) cancelRename()
         if (_pinnedRowId === "") return
         var next = navIndexOf(_pinnedRowId)
         if (next !== cursorIndex) cursorIndex = next
@@ -260,7 +268,30 @@ Item {
     function rowAction(row, actionId) {
         if (actionId === "send") sendPeerFile(row)
         else if (actionId === "detail") toggleDetail(row)
+        else if (actionId === "rename") beginRename(row)
         else openCopyMenuFor(row.id)
+    }
+
+    function beginRename(row) {
+        if (!row || !row.payload) return
+        renameOriginal = String(row.label || "")
+        renameDraft = renameOriginal
+        renamingAccountId = String(row.payload.id || "")
+        renamingRowId = String(row.id)
+    }
+
+    function finishRename() {
+        var name = renameDraft.trim()
+        if (name !== "" && name !== renameOriginal) service.renameAccount(renamingAccountId, name)
+        cancelRename()
+    }
+
+    function cancelRename() {
+        renamingRowId = ""
+        renamingAccountId = ""
+        renameDraft = ""
+        renameOriginal = ""
+        full.forceActiveFocus()
     }
 
     function toggleDetail(row) {
@@ -352,6 +383,12 @@ Item {
             full.service.refresh(true)
             event.accepted = true
             return
+        case Qt.Key_E:
+            var renamed = full.selectedRow()
+            if (!renamed || !rowHasAction(renamed, "rename")) return
+            full.beginRename(renamed)
+            event.accepted = true
+            return
         case Qt.Key_C:
         case Qt.Key_N:
         case Qt.Key_D:
@@ -380,6 +417,8 @@ Item {
         mullvadPickerOpen = false
         mullvadQuery = ""
         machineQuery = ""
+        renamingRowId = ""
+        renameDraft = ""
         if (scroll.contentItem) scroll.contentItem.contentY = 0
         service.refresh()
         Qt.callLater(() => full.forceActiveFocus())
@@ -571,6 +610,8 @@ Item {
                             readonly property bool isPicker: !!modelData && modelData.kind === "mullvadPicker"
                             readonly property bool isEmpty: !!modelData && modelData.kind === "empty"
                             readonly property bool isSearch: !!modelData && modelData.kind === "machineSearch"
+                            readonly property bool isRenaming: !!modelData && full.renamingRowId !== ""
+                                && String(modelData.id) === full.renamingRowId
 
                             // The row a query excludes goes with its wrapper,
                             // or the list keeps the gap where it stood.
@@ -609,8 +650,30 @@ Item {
                                 }
                             }
 
+                            PlasmaComponents3.TextField {
+                                id: renameField
+                                visible: rowGroup.isRenaming
+                                Layout.fillWidth: true
+                                text: rowGroup.isRenaming ? full.renameDraft : ""
+                                onTextChanged: if (rowGroup.isRenaming) full.renameDraft = text
+                                onVisibleChanged: if (visible) Qt.callLater(() => {
+                                    renameField.forceActiveFocus()
+                                    renameField.selectAll()
+                                })
+                                Component.onCompleted: if (visible) Qt.callLater(() => renameField.forceActiveFocus())
+                                Keys.onPressed: (event) => {
+                                    if (event.key === Qt.Key_Escape) {
+                                        full.cancelRename()
+                                        event.accepted = true
+                                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                        full.finishRename()
+                                        event.accepted = true
+                                    }
+                                }
+                            }
+
                             PanelRowView {
-                                visible: !rowGroup.isEmpty && !rowGroup.isSearch
+                                visible: !rowGroup.isEmpty && !rowGroup.isSearch && !rowGroup.isRenaming
                                 Layout.fillWidth: true
                                 row: rowGroup.modelData
                                 register: full.registerRow

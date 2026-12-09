@@ -49,6 +49,7 @@ Item {
     property bool updating: false
     property string version: ""
     property string switchingAccountId: ""
+    property string renamingAccountId: ""
     property string settingExitNodeId: ""
     property string selectingNetworkId: ""
 
@@ -86,7 +87,7 @@ Item {
     property var _inflight: ({})
     property int _seq: 0
     property int _userInflight: 0
-    readonly property var _userKinds: ["action", "switch", "exitNode", "network", "operator", "applyUpdate"]
+    readonly property var _userKinds: ["action", "switch", "rename", "exitNode", "network", "operator", "applyUpdate"]
 
     function _run(kind, argv) {
         if (root._inflight[kind]) return false
@@ -199,6 +200,7 @@ Item {
 
         // Every other command is an action: it either worked, or it said why.
         if (kind === "switch") root.switchingAccountId = ""
+        else if (kind === "rename") root.renamingAccountId = ""
         else if (kind === "exitNode") root.settingExitNodeId = ""
         else if (kind === "network") root.selectingNetworkId = ""
         root.actionStatus = ""
@@ -220,6 +222,7 @@ Item {
             actionStatus: root.actionStatus,
             lastError: root.lastError,
             switchingAccountId: root.switchingAccountId,
+            renamingAccountId: root.renamingAccountId,
             settingExitNodeId: root.settingExitNodeId,
             selectingNetworkId: root.selectingNetworkId
         }
@@ -307,6 +310,13 @@ Item {
         var accountId = String(id || "")
         if (!installed || accountId === "") return
         if (_ctl("switch", "switch-account", [accountId])) switchingAccountId = accountId
+    }
+
+    function renameAccount(id, name) {
+        var accountId = String(id || "")
+        var nickname = String(name || "").trim()
+        if (!installed || accountId === "" || nickname === "") return
+        if (_ctl("rename", "rename-account", [accountId, "--", nickname])) renamingAccountId = accountId
     }
 
     // The row's payload goes back as it came: which address a peer is reached
