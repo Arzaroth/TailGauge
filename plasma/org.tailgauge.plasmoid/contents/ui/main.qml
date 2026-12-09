@@ -53,7 +53,7 @@ PlasmoidItem {
         var lines = root.barState.tooltip.slice()
         if (service.lastError !== "") lines.push(service.lastError)
         if (!service.installed || !service.active) return lines.join("\n")
-        var exit = activeExitNodeName()
+        var exit = root.barState.exitNode || ""
         if (exit !== "") lines.push(i18n("Exit node: %1", exit))
         return lines.join("\n")
     }
@@ -71,20 +71,6 @@ PlasmoidItem {
             service.switchProvider(rows[0].payload)
             return
         }
-    }
-
-    // The node in use is the current row of the exit-node section, which the
-    // binary already worked out.
-    function activeExitNodeName() {
-        var sections = service.panel.sections
-        for (var s = 0; s < sections.length; s++) {
-            if (sections[s].id !== "exitNodes") continue
-            var rows = sections[s].rows
-            for (var i = 0; i < rows.length; i++)
-                if (rows[i].kind === "exitNode" && rows[i].current) return String(rows[i].label)
-            return ""
-        }
-        return ""
     }
 
     Plasmoid.contextualActions: [
