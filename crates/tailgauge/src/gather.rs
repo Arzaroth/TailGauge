@@ -8,7 +8,7 @@
 use std::fs;
 use std::io::Read;
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -488,16 +488,20 @@ pub fn remember_exit_node(state: &PanelState, panel: &core::panel::Panel) {
         id: state.exit_node_id.clone(),
         label: panel.bar.exit_node.clone(),
     };
-    let path = exit_node_file();
+    write_exit_node(&exit_node_file(), &next);
+}
+
+fn write_exit_node(path: &Path, next: &RememberedExitNode) {
     let staged = path.with_extension(format!("tmp.{}", std::process::id()));
-    let written = path
+    let stored = path
         .parent()
         .is_some_and(|parent| fs::create_dir_all(parent).is_ok())
-        && serde_json::to_vec(&next)
+        && serde_json::to_vec(next)
             .ok()
-            .is_some_and(|bytes| fs::write(&staged, bytes).is_ok());
-    if written {
-        let _ = fs::rename(&staged, &path);
+            .is_some_and(|bytes| fs::write(&staged, bytes).is_ok())
+        && fs::rename(&staged, path).is_ok();
+    if !stored {
+        let _ = fs::remove_file(&staged);
     }
 }
 
