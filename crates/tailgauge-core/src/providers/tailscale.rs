@@ -9,6 +9,10 @@ impl Backend for Tailscale {
         argv(&["tailscale", "status", "--json"])
     }
 
+    fn light_status(&self) -> Option<Vec<String>> {
+        Some(argv(&["tailscale", "status", "--json", "--peers=false"]))
+    }
+
     fn parse_status(&self, raw: &str) -> StatusResult {
         crate::status::parse_status(raw)
     }
