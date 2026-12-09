@@ -714,9 +714,7 @@ fn connections_section(state: &PanelState) -> PanelSection {
             ..PanelRow::default()
         });
     }
-    let renamable = providers::provider_supports(state, Capability::Accounts)
-        && providers::active_provider(state)
-            .is_some_and(|p| p.backend.rename_account("").is_some());
+    let renamable = providers::provider_supports(state, Capability::RenameAccounts);
     let labels = crate::accounts::account_labels(&state.accounts);
     for (account, label) in state.accounts.iter().zip(labels) {
         let selected = account.selected == Some(true);

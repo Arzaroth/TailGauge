@@ -24,6 +24,8 @@ pub struct Capabilities {
     pub mullvad: bool,
     pub file_send: bool,
     pub accounts: bool,
+    /// A profile can be given a name of its own.
+    pub rename_accounts: bool,
     pub networks: bool,
     pub connection_quality: bool,
     /// The daemon pushes its changes, so `watch` waits on its event stream
@@ -39,6 +41,7 @@ pub enum Capability {
     Mullvad,
     FileSend,
     Accounts,
+    RenameAccounts,
     Networks,
     ConnectionQuality,
     LiveWatch,
@@ -51,6 +54,7 @@ impl Capabilities {
             Capability::Mullvad => self.mullvad,
             Capability::FileSend => self.file_send,
             Capability::Accounts => self.accounts,
+            Capability::RenameAccounts => self.rename_accounts,
             Capability::Networks => self.networks,
             Capability::ConnectionQuality => self.connection_quality,
             Capability::LiveWatch => self.live_watch,
@@ -229,6 +233,7 @@ pub const PROVIDERS: &[ProviderDescriptor] = &[
             mullvad: true,
             file_send: true,
             accounts: true,
+            rename_accounts: true,
             networks: false,
             // Empty CurAddr with a relay region is a relayed peer, so the
             // direct or relayed reading is there for the asking.
@@ -249,6 +254,7 @@ pub const PROVIDERS: &[ProviderDescriptor] = &[
             mullvad: false,
             file_send: false,
             accounts: false,
+            rename_accounts: false,
             networks: true,
             connection_quality: true,
             live_watch: false,
@@ -267,6 +273,7 @@ pub const PROVIDERS: &[ProviderDescriptor] = &[
             mullvad: false,
             file_send: false,
             accounts: false,
+            rename_accounts: false,
             networks: true,
             // A preferred path is direct; without one the peer is reached
             // through a root.

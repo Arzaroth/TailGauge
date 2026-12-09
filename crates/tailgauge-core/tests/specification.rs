@@ -1306,8 +1306,13 @@ fn only_a_provider_that_can_name_a_profile_is_asked_to() {
     for provider in core::providers::PROVIDERS {
         assert_eq!(
             provider.backend.rename_account("work").is_some(),
-            provider.capabilities.accounts,
+            provider.capabilities.rename_accounts,
             "{}",
+            provider.id
+        );
+        assert!(
+            provider.capabilities.accounts || !provider.capabilities.rename_accounts,
+            "{} names profiles it has none of",
             provider.id
         );
     }
