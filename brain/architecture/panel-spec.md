@@ -201,6 +201,7 @@ when a decision leaks into a desktop:
 | `no_frontend_gates_a_control_on_background_work` | an `enabled:` / `enabled =` line mentioning `busy` |
 | `every_frontend_tells_the_service_when_the_panel_is_on_screen` | a frontend with no `attentive` |
 | `every_frontend_asks_for_a_light_panel_while_it_is_closed` | a service that never sends `closed: !...attentive`, draws a light answer on an open panel, or (QML) does not ask again on opening |
+| `a_machines_list_keeps_its_place_and_shows_the_cursor` | a QML machines list whose model is a count (reset to its top on every machine that comes or goes), or that asks its list to reveal the cursor's row only when it was never built |
 | `no_frontend_builds_a_row_for_every_machine_up_front` | QML machines outside a `ListView` over `listRows`, GNOME without its batched build and first-open submenus, a TUI pane that builds every line |
 | `the_plasma_tooltip_names_the_exit_node_from_the_bar` | the Plasma tooltip reading the `exitNodes` section instead of `bar.exitNode` |
 | `no_frontend_names_a_provider_binary_in_an_argv` | `"tailscale",` or `'netbird',` style argv literals |

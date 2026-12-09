@@ -118,7 +118,9 @@ that test existed.
   `recentMullvadRegions`, `showStatusInPanel` in `contents/config/main.xml`),
   sets `attentive: root.expanded`, `version: Plasmoid.metaData.version`, and
   builds the tooltip: `bar.tooltip`, then `lastError`, then `Exit node: %1`
-  from `bar.exitNode`, which a closed (light) panel carries too. `ConfigGeneral.qml` exposes the refresh
+  from `bar.exitNode`, which a closed (light) panel carries too; a binary
+  older than the widget sends no `exitNode`, and then the current
+  `exitNode` row names it (`currentExitNodeRow`). `ConfigGeneral.qml` exposes the refresh
   interval (5 to 3600) and showing the machine name next to the icon.
 - `ProviderService.qml` imports no plasmoid module, so `tests/qml/plasma.qml`
   can load it with `Plasma5Support` stubbed. The executable engine takes a
@@ -132,9 +134,13 @@ that test existed.
   inline `component RowGroup`: the rows before `listStart` (the search field's
   neighbours) through a counted Repeater, the rest through a `ListView` capped
   at `gridUnit * 20` whose delegate reads `rows[listRows[index]]`, so only the
-  rows in sight exist (4,000 machines: 31 row views instead of 4,013).
-  `registerList` keeps each list, and `scrollCursorIntoView` asks it to
-  `reveal(id)` the cursor's row before measuring. `PanelRowView.qml` keeps row
+  rows in sight exist (4,000 machines: 31 row views instead of 4,013). Its
+  model is a `ListModel` (`rowSlots`) that `fitSlots` grows and shrinks at
+  its end, since a count as a model resets the list to its top whenever a
+  machine comes or goes. `registerList` keeps each list, and
+  `scrollCursorIntoView` asks every list to `reveal(id)` the cursor's row
+  (`positionViewAtIndex(..., ListView.Contain)`) before it scrolls the popup,
+  built or not: a row built in the list's cache can still be clipped by it. `PanelRowView.qml` keeps row
   registration alive with `syncRegistration()`. Copy options open a popup menu.
 - Global shortcut: none in the widget; bind `tailgauge-ctl toggle` as a custom
   command in System Settings.
@@ -217,7 +223,8 @@ that test existed.
   `refreshIntervalSec`.
 - `Panel.qml` draws rows through the same `RowGroup` split as Plasma's
   `FullRep.qml` (a counted Repeater up to `listStart`, then a `ListView`
-  capped at `Style.space(300)`), with the same `reveal` on the cursor.
+  capped at `Style.space(300)`), with the same `rowSlots` model and the same
+  `reveal` on the cursor.
 - Keys go through a `PanelKeyCatcher` that blocks while the copy menu is open or
   when it is not focused, so search fields receive `h`, `j`, `k`, `l`, `x` and
   letters intact. Tab switches between bar panels.

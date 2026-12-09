@@ -42,7 +42,8 @@ All notable changes to this project are documented here.
   4,000-machine panel on Plasma went from 11 s to a fifth of a second.
 - Every desktop skips an answer identical to the one it already drew.
 - The "Exit node:" line in the Plasma tooltip comes from the panel's bar, so
-  it stays right while the panel is closed.
+  it stays right while the panel is closed, and from the exit-node list as
+  before when the widget runs against an older binary.
 
 ### Fixed
 

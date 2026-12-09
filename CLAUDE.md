@@ -108,8 +108,12 @@ below are the ones with an incident behind them.
 - **No frontend builds a row for every machine up front.** Plasma took 11 s
   and 4,013 row views to open on 4,000 machines. The QML panels put rows past
   `listStart` in a `ListView`, GNOME builds machines in batches as it scrolls,
-  the TUI draws `visible_window`.
-  `no_frontend_builds_a_row_for_every_machine_up_front`.
+  the TUI draws `visible_window`. The QML lists hold a `ListModel` grown at
+  its end, since a count as a model threw the list to its top on every
+  machine that came or went, and are asked to show the cursor's row whether
+  or not they built it, since a built row can still be clipped (both found in
+  review). `no_frontend_builds_a_row_for_every_machine_up_front`,
+  `a_machines_list_keeps_its_place_and_shows_the_cursor`, `plasma-view.qml`.
 - **Every subcommand a frontend spells exists.**
   `every_command_the_frontends_invoke_exists` (e2e).
 - **What an older frontend would misdraw is opted into.** Desktop frontends
