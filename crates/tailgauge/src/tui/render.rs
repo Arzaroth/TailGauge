@@ -247,20 +247,30 @@ fn pane(frame: &mut Frame, area: Rect, app: &App) {
         return;
     }
 
-    let items: Vec<ListItem> = rows
+    // Only the rows that fit: a tailnet of thousands was thousands of lines
+    // built on every frame to show a screenful. The window scrolls the way
+    // the list's own offset did, the selection on its last line.
+    let selected = app.open.then(|| app.row.min(rows.len().saturating_sub(1)));
+    let (start, end) = visible_window(rows.len(), usize::from(area.height), selected);
+    let items: Vec<ListItem> = rows[start..end]
         .iter()
         .map(|row| ListItem::new(line(row, app)))
         .collect();
     let mut state = ListState::default();
-    if app.open {
-        state.select(Some(app.row.min(rows.len().saturating_sub(1))));
-    }
+    state.select(selected.map(|row| row - start));
 
     frame.render_stateful_widget(
         List::new(items).highlight_style(Style::default().bg(PRIMARY).fg(BLACK)),
         area,
         &mut state,
     );
+}
+
+/// The rows `[start, end)` a list `height` lines tall shows with `selected`
+/// in sight.
+fn visible_window(len: usize, height: usize, selected: Option<usize>) -> (usize, usize) {
+    let start = selected.map_or(0, |row| (row + 1).saturating_sub(height));
+    (start, len.min(start + height.max(1)))
 }
 
 fn line<'a>(row: &'a PanelRow, app: &App) -> Line<'a> {
@@ -375,4 +385,20 @@ fn status_bar(frame: &mut Frame, area: Rect, app: &App) {
         Paragraph::new(Line::from(Span::styled(quit, dim()))),
         columns[1],
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::visible_window;
+
+    #[test]
+    fn only_a_screenful_of_rows_is_built_with_the_selection_in_it() {
+        assert_eq!(visible_window(4000, 20, None), (0, 20));
+        assert_eq!(visible_window(4000, 20, Some(5)), (0, 20));
+        assert_eq!(visible_window(4000, 20, Some(19)), (0, 20));
+        assert_eq!(visible_window(4000, 20, Some(20)), (1, 21));
+        assert_eq!(visible_window(4000, 20, Some(3999)), (3980, 4000));
+        assert_eq!(visible_window(3, 20, Some(2)), (0, 3));
+        assert_eq!(visible_window(0, 20, None), (0, 0));
+    }
 }
