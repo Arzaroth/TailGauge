@@ -1124,6 +1124,30 @@ fn a_rename_that_fails_still_comes_back_and_says_so() {
 }
 
 #[test]
+fn a_frontend_that_does_not_ask_for_a_rename_is_not_offered_one() {
+    let machine = Machine::with(&["tailscale-profiles"]);
+    let actions = |ui: &str| -> Vec<Value> {
+        section(&machine.panel(ui), "connections")["rows"]
+            .as_array()
+            .expect("rows")
+            .iter()
+            .filter(|r| r["kind"] == "account")
+            .map(|r| r["actions"].clone())
+            .collect()
+    };
+    let older = actions(r#"{"activeProviderId":"tailscale","version":"0.11.0"}"#);
+    assert_eq!(older.len(), 2);
+    assert!(
+        older
+            .iter()
+            .all(|a| a.as_array().is_some_and(Vec::is_empty)),
+        "{older:?}"
+    );
+    let newer = actions(r#"{"activeProviderId":"tailscale","features":["rename"]}"#);
+    assert!(newer.iter().all(|a| a[0]["id"] == "rename"), "{newer:?}");
+}
+
+#[test]
 fn a_switch_asked_while_a_rename_is_away_waits_for_it_to_come_back() {
     let machine = Machine::with(&["tailscale-profiles"]);
     let mut rename = machine

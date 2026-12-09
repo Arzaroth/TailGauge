@@ -1303,6 +1303,40 @@ fn every_connection_offers_a_rename_and_waits_on_it() {
 }
 
 #[test]
+fn a_frontend_that_does_not_ask_for_a_rename_gets_the_rows_0_11_0_drew() {
+    let older = resolve(&state());
+    let newer = resolve(&PanelState {
+        features: vec![core::panel::FEATURE_RENAME.into()],
+        ..state()
+    });
+    let accounts = |panel: &Panel| -> Vec<PanelRow> {
+        rows_of(panel, "connections")
+            .iter()
+            .filter(|r| r.kind == "account")
+            .cloned()
+            .collect()
+    };
+    let (older, newer) = (accounts(&older), accounts(&newer));
+    assert_eq!(older.len(), ACCOUNTS.accounts.len());
+    for (old, new) in older.iter().zip(&newer) {
+        assert!(
+            old.actions.is_empty(),
+            "{} offers {:?}",
+            old.id,
+            old.actions
+        );
+        assert_eq!(
+            *old,
+            PanelRow {
+                actions: Vec::new(),
+                ..new.clone()
+            },
+            "only the action is held back"
+        );
+    }
+}
+
+#[test]
 fn only_a_provider_that_can_name_a_profile_is_asked_to() {
     for provider in core::providers::PROVIDERS {
         assert_eq!(

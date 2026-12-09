@@ -363,6 +363,43 @@ fn every_frontend_renames_a_connection_and_keeps_the_draft_across_a_redraw() {
     }
 }
 
+/// A frontend lists in `--ui` what it can draw, and is offered nothing else:
+/// a desktop frontend updates apart from the binary, and one that does not
+/// list a feature is drawn the panel it was written for.
+#[test]
+fn every_frontend_asks_for_every_feature_the_panel_offers() {
+    for (name, service, quote) in [
+        (
+            "plasma",
+            "plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml",
+            '"',
+        ),
+        ("omarchy", "omarchy/arzaroth.tailgauge/Service.qml", '"'),
+        (
+            "gnome",
+            "gnome/tailgauge@arzaroth.github.io/provider.ts",
+            '\'',
+        ),
+    ] {
+        let source = repo_file(service);
+        let listed = source
+            .split_once("features: [")
+            .and_then(|(_, rest)| rest.split_once(']'))
+            .map(|(list, _)| list)
+            .unwrap_or_else(|| panic!("{name} sends no features"));
+        for feature in tailgauge_core::panel::FEATURES {
+            assert!(
+                listed.contains(&format!("{quote}{feature}{quote}")),
+                "{name} does not ask for {feature}"
+            );
+        }
+    }
+    assert!(
+        repo_file("crates/tailgauge/src/tui.rs").contains("features: FEATURES"),
+        "the TUI asks for what its own build offers"
+    );
+}
+
 /// The panel says what a row is findable by and hands it over as `searchKey`.
 /// A frontend that builds a haystack of its own is a fourth search behaviour.
 #[test]
