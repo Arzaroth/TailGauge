@@ -4,6 +4,7 @@
 //! once. That is the whole mechanism: there is no socket to talk to, which is
 //! why binding `tailgauge-ctl toggle` to a key is enough.
 
+use std::fs::{self, File};
 use std::io::{BufRead, BufReader, IsTerminal};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
@@ -13,8 +14,9 @@ use tailgauge_core as core;
 use tailgauge_core::providers::{Capability, ProviderDescriptor, Switch};
 
 use crate::notify::{self, Notification};
+use crate::project::TAILGAUGE;
 use crate::tailscale;
-use selvedge::proc;
+use selvedge::{proc, state};
 
 /// `status` answers a script, so it reports the connection rather than a fault.
 pub const EXIT_DISCONNECTED: u8 = 3;
@@ -356,6 +358,7 @@ pub fn exit_node(provider: &ProviderDescriptor, target: Option<&str>) -> Outcome
     let Some(argv) = provider.backend.set_exit_node(requested_node(target)) else {
         return Outcome::Failed(format!("{} cannot set an exit node", provider.label));
     };
+    let _lock = profile_lock(provider);
     if proc::run_quiet(&argv[0], &argv[1..]) {
         return Outcome::Ok;
     }
@@ -372,15 +375,106 @@ fn requested_node(target: &str) -> &str {
     }
 }
 
+/// Held while anything changes which profile is selected, or acts on the
+/// selected one. Renaming a profile that is not selected switches to it and
+/// back, and a switch or an exit node landing in between would act on the
+/// wrong profile: every frontend runs these through here, so they queue here.
+/// Without a lock the command still runs: it is one more race, not a reason
+/// to refuse the user.
+fn profile_lock(provider: &ProviderDescriptor) -> Option<File> {
+    let path = state::cache_dir(&TAILGAUGE).join(format!("profile-{}.lock", provider.id));
+    fs::create_dir_all(path.parent()?).ok()?;
+    let lock = File::create(path).ok()?;
+    lock.lock().ok()?;
+    Some(lock)
+}
+
 pub fn switch_account(provider: &ProviderDescriptor, account_id: &str) -> Outcome {
     let Some(argv) = provider.backend.switch_account(account_id) else {
         return Outcome::Failed(format!("{} has no profiles to switch", provider.label));
     };
+    let _lock = profile_lock(provider);
     if proc::run_quiet(&argv[0], &argv[1..]) {
         return Outcome::Ok;
     }
     announce("critical", "Could not switch profile", account_id);
     Outcome::Failed(format!("could not switch to {account_id}"))
+}
+
+/// Name a profile. The provider names only the selected one, so another is
+/// switched to, named, and switched away from again.
+pub fn rename_account(provider: &ProviderDescriptor, account_id: &str, name: &str) -> Outcome {
+    let name = name.trim();
+    if account_id.is_empty() {
+        return Outcome::Failed("no profile to rename".into());
+    }
+    if name.is_empty() {
+        return Outcome::Failed(format!("{account_id} needs a name that is not blank"));
+    }
+    let Some(set) = provider.backend.rename_account(name) else {
+        return Outcome::Failed(format!("{} has no profiles to rename", provider.label));
+    };
+    let _lock = profile_lock(provider);
+    let selected = selected_account(provider);
+    match rename_in_turn(provider, account_id, &selected, &set, &mut |argv| {
+        proc::run_quiet(&argv[0], &argv[1..])
+    }) {
+        Ok(()) => Outcome::Ok,
+        Err(why) => {
+            announce("critical", "Could not rename the connection", &why);
+            Outcome::Failed(why)
+        }
+    }
+}
+
+fn selected_account(provider: &ProviderDescriptor) -> String {
+    provider
+        .backend
+        .accounts()
+        .and_then(|argv| crate::gather::run_bounded(&argv, crate::gather::READ_LIMIT))
+        .filter(|out| out.status.success())
+        .map(|out| core::parse_accounts(&String::from_utf8_lossy(&out.stdout)).selected_account_id)
+        .unwrap_or_default()
+}
+
+/// The switch back runs whatever happened before it, and the first failure is
+/// the one reported: a profile put back must not hide a name that was not set.
+fn rename_in_turn(
+    provider: &ProviderDescriptor,
+    account_id: &str,
+    selected: &str,
+    set: &[String],
+    run: &mut dyn FnMut(&[String]) -> bool,
+) -> Result<(), String> {
+    if account_id == selected {
+        return run(set)
+            .then_some(())
+            .ok_or_else(|| format!("could not rename {account_id}"));
+    }
+    if selected.is_empty() {
+        return Err(format!(
+            "could not tell which profile is selected, so {account_id} was not renamed"
+        ));
+    }
+    let (Some(there), Some(back)) = (
+        provider.backend.switch_account(account_id),
+        provider.backend.switch_account(selected),
+    ) else {
+        return Err(format!("{} has no profiles to switch", provider.label));
+    };
+    let renamed = if !run(&there) {
+        Err(format!("could not switch to {account_id} to rename it"))
+    } else if !run(set) {
+        Err(format!("could not rename {account_id}"))
+    } else {
+        Ok(())
+    };
+    let restored = run(&back);
+    renamed.and_then(|()| {
+        restored
+            .then_some(())
+            .ok_or_else(|| format!("renamed {account_id}, but could not switch back to {selected}"))
+    })
 }
 
 pub fn select_network(provider: &ProviderDescriptor, network_id: &str, join: bool) -> Outcome {
