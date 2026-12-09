@@ -14,6 +14,10 @@ providers with the `accounts` capability have it, which today is Tailscale.
   else "Unknown account". A nickname equal to the account is skipped:
   Tailscale defaults the nickname to the login, so two profiles on one login
   would draw the same label (`two_profiles_on_one_login_are_told_apart_by_their_tailnets`).
+  `account_labels` then replaces a label two profiles still share with each
+  one's login, so different people on one tailnet read apart
+  (`two_logins_on_one_tailnet_are_told_apart_by_their_logins`); the
+  connection rows and `selectedAccountLabel` both use it.
 - **Section.** `connections_section` emits one `account:<id>` row per profile
   (`action: switchAccount`, `current`/`bold` on the selected one, `busy` while
   `switchingAccountId` matches). Visible when the provider has accounts
@@ -53,7 +57,7 @@ spawns. The frontends call it `authorizeOperator`.
 
 ## Sources
 
-- `crates/tailgauge-core/src/accounts.rs` (`parse_accounts`, `first_of`, `account_label`, `AccountsResult`)
+- `crates/tailgauge-core/src/accounts.rs` (`parse_accounts`, `first_of`, `account_label`, `account_labels`, `AccountsResult`)
 - `crates/tailgauge-core/src/panel.rs` (`connections_section`), `crates/tailgauge-core/src/fmt.rs` (`is_profiles_access_denied`)
 - `crates/tailgauge/src/gather.rs` (`extras`, `connect`), `crates/tailgauge/src/ctl.rs` (`switch_account`, `authorize`), `crates/tailgauge-core/src/providers/mod.rs` (`Authorization`), `providers/tailscale.rs` and `providers/zerotier.rs` (`authorization`)
 - `crates/tailgauge-core/tests/fixtures/accounts.json`, `crates/tailgauge-core/tests/specification.rs` (`parse_accounts_finds_the_selected_profile`, `the_selected_account_is_the_current_row`)

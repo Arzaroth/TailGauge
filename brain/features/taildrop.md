@@ -48,7 +48,8 @@ has no `FileSend` capability.
 - `DIR` defaults to `$XDG_DOWNLOAD_DIR`, else `~/Downloads` (`default_dir`).
 - Loop: `tailscale file get --wait --conflict=rename <DIR>/.tailgauge-taildrop`
   (a staging dir on the same filesystem, made `0700` by `make_staging` even
-  when it already existed), then deliver. A failed `get` retries
+  when it already existed; a file or a symlink in its place is refused, not
+  followed), then deliver. A failed `get` retries
   after 10 s (or errors with `--once`). Anything left staged by an earlier run
   is delivered at start.
 - `claim_path` moves each file in with `hard_link` (which refuses an existing
