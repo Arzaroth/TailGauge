@@ -237,6 +237,23 @@ fn parse_accounts_finds_the_selected_profile() {
 }
 
 #[test]
+fn two_profiles_on_one_login_are_told_apart_by_their_tailnets() {
+    let one_login = core::parse_accounts(&fixture("accounts-one-login.json"));
+    assert_eq!(one_login.selected_account_label, "example.com");
+    let panel = resolve(&PanelState {
+        accounts: one_login.accounts,
+        selected_account_id: one_login.selected_account_id,
+        ..state()
+    });
+    let labels: Vec<&str> = rows_of(&panel, "connections")
+        .iter()
+        .filter(|r| r.kind == "account")
+        .map(|r| r.label.as_str())
+        .collect();
+    assert_eq!(labels, ["example.com", "lab.example.com"]);
+}
+
+#[test]
 fn parse_exit_node_list_reads_the_table_and_drops_non_mullvad_hosts() {
     let nodes = core::parse_exit_node_list(&fixture("exit-nodes.txt"));
     assert!(!nodes.is_empty());

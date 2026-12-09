@@ -1,0 +1,4 @@
+[
+  {"id": "cccc", "nickname": "ada@example.com", "tailnet": "example.com", "account": "ada@example.com", "selected": true},
+  {"id": "dddd", "nickname": "ada@example.com", "tailnet": "lab.example.com", "account": "ada@example.com", "selected": false}
+]

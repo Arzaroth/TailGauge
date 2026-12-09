@@ -197,6 +197,47 @@ mod tests {
     }
 
     #[test]
+    fn a_dangling_symlink_holds_its_name() {
+        let dir = scratch("dangling");
+        let staging = dir.join(STAGING);
+        std::fs::create_dir_all(&staging).unwrap();
+        std::os::unix::fs::symlink(dir.join("gone"), dir.join("notes.md")).unwrap();
+        let staged = staging.join("notes.md");
+        std::fs::write(&staged, b"body").unwrap();
+
+        let landed = claim_path(&dir, &staged).unwrap();
+
+        assert_eq!(landed, dir.join("notes-1.md"));
+        assert_eq!(std::fs::read(&landed).unwrap(), b"body");
+        assert!(
+            dir.join("notes.md")
+                .symlink_metadata()
+                .unwrap()
+                .is_symlink()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn staging_is_private_even_when_it_already_existed() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("private");
+        let staging = dir.join(STAGING);
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::set_permissions(&staging, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        make_staging(&staging).unwrap();
+        let mode = std::fs::metadata(&staging).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
+
+        std::fs::remove_dir_all(&staging).unwrap();
+        make_staging(&staging).unwrap();
+        let mode = std::fs::metadata(&staging).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn the_downloads_directory_is_shortened_for_the_notification() {
         let home = std::env::var("HOME").unwrap_or_default();
         if home.is_empty() {

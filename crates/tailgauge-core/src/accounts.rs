@@ -144,6 +144,30 @@ mod tests {
     }
 
     #[test]
+    fn a_nickname_that_only_repeats_the_login_yields_to_the_tailnet() {
+        let mirrored = Account {
+            id: "1".into(),
+            nickname: Some("ada@example.com".into()),
+            tailnet: Some("lab.example.com".into()),
+            account: Some("ada@example.com".into()),
+            ..Account::default()
+        };
+        assert_eq!(account_label(&mirrored), "lab.example.com");
+
+        let no_tailnet = Account {
+            tailnet: None,
+            ..mirrored.clone()
+        };
+        assert_eq!(account_label(&no_tailnet), "ada@example.com");
+
+        let chosen = Account {
+            nickname: Some("lab".into()),
+            ..mirrored
+        };
+        assert_eq!(account_label(&chosen), "lab");
+    }
+
+    #[test]
     fn a_label_falls_through_to_whatever_is_left() {
         let by_id = Account {
             id: "9".into(),
