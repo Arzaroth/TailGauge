@@ -58,7 +58,7 @@ Item {
   property int _desired: -1
 
   readonly property bool busy: actionProc.running || switchProc.running || exitNodeProc.running
-    || selectNetworkProc.running || operatorProc.running || renameProc.running
+    || selectNetworkProc.running || operatorProc.running || _renameProc !== null
 
   // An open panel is worth polling for; a closed one rides the watcher.
   property bool attentive: false
@@ -155,13 +155,17 @@ Item {
   // provider's argv can never be fired at another's daemon.
   function _ctl(proc, action, extra) {
     if (proc.running) return false
+    proc.command = _ctlArgv(action, extra)
+    proc.running = true
+    return true
+  }
+
+  function _ctlArgv(action, extra) {
     var argv = ["tailgauge", "ctl"]
     if (root.activeProviderId !== "") argv = argv.concat(["--provider", root.activeProviderId])
     argv.push(action)
     if (extra !== undefined) argv = argv.concat(extra)
-    proc.command = argv
-    proc.running = true
-    return true
+    return argv
   }
 
   // Not one shared Process: assigning `command` to a Process that is already
@@ -226,7 +230,31 @@ Item {
     var accountId = String(id || "")
     var nickname = String(name || "").trim()
     if (!installed || accountId === "" || nickname === "") return
-    if (_ctl(renameProc, "rename-account", [accountId, "--", nickname])) renamingAccountId = accountId
+    _renames = _renames.concat([{ id: accountId, argv: _ctlArgv("rename-account", [accountId, "--", nickname]) }])
+    _nextRename()
+  }
+
+  // A rename asked while another runs waits its turn rather than being
+  // dropped, each in a Process of its own: one cannot be started again from
+  // the handler of its own exit.
+  property var _renames: []
+  property var _renameProc: null
+
+  function _nextRename() {
+    if (_renameProc !== null || _renames.length === 0) return
+    var next = _renames[0]
+    _renames = _renames.slice(1)
+    renamingAccountId = next.id
+    _renameProc = renameAction.createObject(root)
+    _renameProc.command = next.argv
+    _renameProc.running = true
+  }
+
+  function _renameEnded() {
+    var ended = _renameProc
+    _renameProc = null
+    if (ended) ended.destroy()
+    _nextRename()
   }
 
   // The row's payload goes back as it came: which address a peer is reached at
@@ -316,12 +344,13 @@ Item {
       root.actionStatus = ""
       root.lastError = exitCode === 0 ? "" : (errors.text.trim() || "The command failed")
       delayedRefresh.restart()
+      if (clears === "rename") root._renameEnded()
     }
   }
 
   Action { id: actionProc }
   Action { id: switchProc; clears: "account" }
-  Action { id: renameProc; clears: "rename" }
+  Component { id: renameAction; Action { clears: "rename" } }
   Action { id: exitNodeProc; clears: "exitNode" }
   Action { id: selectNetworkProc; clears: "network" }
   Action { id: operatorProc }

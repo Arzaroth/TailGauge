@@ -74,6 +74,7 @@ export const ProviderService = GObject.registerClass({
     declare selectingNetworkId: string;
     declare _uiState: Panel.Ui;
     declare _refreshAgain: boolean;
+    declare _renames: {id: string; argv: string[]}[];
 
     get installed(): boolean {
         return this.panel.header.toggleVisible;
@@ -113,6 +114,7 @@ export const ProviderService = GObject.registerClass({
         this.selectingNetworkId = '';
         this._uiState = {};
         this._refreshAgain = false;
+        this._renames = [];
 
         this._settingsChangedId = settings.connect('changed::refresh-interval',
             () => this._armPoll());
@@ -268,10 +270,18 @@ export const ProviderService = GObject.registerClass({
     /// Every command is the binary's. Nothing here names a provider's CLI, so
     /// one provider's argv can never be fired at another's daemon.
     _ctl(kind: string, action: string, extra: string[] = []): boolean {
+        return this._act(kind, this._ctlArgv(action, extra));
+    }
+
+    _ctlArgv(action: string, extra: string[] = []): string[] {
         const argv = ['tailgauge', 'ctl'];
         if (this.activeProviderId !== '')
             argv.push('--provider', this.activeProviderId);
         argv.push(action, ...extra);
+        return argv;
+    }
+
+    _act(kind: string, argv: string[]): boolean {
         return this._run(kind, argv, (status, _stdout, stderr) => {
             if (kind === 'switch')
                 this.switchingAccountId = '';
@@ -284,6 +294,8 @@ export const ProviderService = GObject.registerClass({
             this.actionStatus = '';
             this.lastError = status === 0 ? '' : (stderr.trim() || 'The command failed');
             this._delayedRefresh();
+            if (kind === 'rename')
+                this._nextRename();
         });
     }
 
@@ -343,8 +355,20 @@ export const ProviderService = GObject.registerClass({
         const nickname = String(name ?? '').trim();
         if (!this.installed || accountId === '' || nickname === '')
             return;
-        if (this._ctl('rename', 'rename-account', [accountId, '--', nickname]))
-            this.renamingAccountId = accountId;
+        this._renames.push({id: accountId, argv: this._ctlArgv('rename-account', [accountId, '--', nickname])});
+        this._nextRename();
+    }
+
+    /// A rename asked while another runs waits its turn rather than being
+    /// dropped.
+    _nextRename(): void {
+        if (this._cancellables.has('rename'))
+            return;
+        const next = this._renames.shift();
+        if (!next)
+            return;
+        this.renamingAccountId = next.id;
+        this._act('rename', next.argv);
     }
 
     // The row's payload goes back as it came: which address a peer is reached

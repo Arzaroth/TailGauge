@@ -206,6 +206,7 @@ Item {
         root.actionStatus = ""
         root.lastError = exitCode === 0 ? "" : (stderr.trim() || "The command failed")
         delayedRefresh.restart()
+        if (kind === "rename") root._nextRename()
     }
 
     // ---- asking ------------------------------------------------------------
@@ -256,11 +257,15 @@ Item {
     // Every command is the binary's. Nothing here names a provider's CLI, so
     // one provider's argv can never be fired at another's daemon.
     function _ctl(kind, action, extra) {
+        return _run(kind, _ctlArgv(action, extra))
+    }
+
+    function _ctlArgv(action, extra) {
         var argv = ["tailgauge", "ctl"]
         if (root.activeProviderId !== "") argv = argv.concat(["--provider", root.activeProviderId])
         argv.push(action)
         if (extra !== undefined) argv = argv.concat(extra)
-        return _run(kind, argv)
+        return argv
     }
 
     // The click shows on the frame it was clicked rather than a round trip
@@ -317,7 +322,20 @@ Item {
         var accountId = String(id || "")
         var nickname = String(name || "").trim()
         if (!installed || accountId === "" || nickname === "") return
-        if (_ctl("rename", "rename-account", [accountId, "--", nickname])) renamingAccountId = accountId
+        _renames = _renames.concat([{ id: accountId, argv: _ctlArgv("rename-account", [accountId, "--", nickname]) }])
+        _nextRename()
+    }
+
+    // A rename asked while another runs waits its turn rather than being
+    // dropped.
+    property var _renames: []
+
+    function _nextRename() {
+        if (root._inflight["rename"] || _renames.length === 0) return
+        var next = _renames[0]
+        _renames = _renames.slice(1)
+        renamingAccountId = next.id
+        _run("rename", next.argv)
     }
 
     // The row's payload goes back as it came: which address a peer is reached
