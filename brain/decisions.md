@@ -166,13 +166,16 @@ See [features/zerotier.md](features/zerotier.md).
 **Decision.** Renaming a Tailscale profile other than the selected one is
 `switch <id>`, `set --nickname`, `switch <selected>`, run in sequence by
 `ctl rename-account` with the switch back always run. `switch-account`,
-setting an exit node and `rename-account` hold one blocking lock per provider
-(`profile-<id>.lock` in the cache directory), so whichever comes second waits
-for the first to finish.
+`exit-node`, `rename-account`, `up`, `down` and `toggle` hold one blocking
+lock per provider (`profile-<id>.lock` in the cache directory), so whichever
+comes second waits for the first to finish. `toggle` holds it across its
+status read and the change, since a second flock on the same file from the
+same process would wait on itself.
 
 **Why.** `tailscale set --nickname` reaches only the selected profile. A
-switch or an exit node landing between a rename's two switches acts on the
-profile the rename borrowed, or is undone by its switch back. Every surface
+switch, an exit node or the header switch landing between a rename's two
+switches acts on the profile the rename borrowed, or is undone by its switch
+back. Every surface
 runs these through `ctl`, so a lock there covers four frontends, two panels on
 two monitors and a key binding at once; queuing keeps the user's later
 request instead of dropping it.
@@ -187,6 +190,32 @@ request instead of dropping it.
   into a shell line; as argv it never is.
 
 See [features/accounts.md](features/accounts.md).
+
+### 0012 A frontend opts into what it can draw
+
+**Decision.** `--ui` carries `features`, the list of things a frontend can
+draw beyond what 0.11.0's panel held (`panel::FEATURES`, today `rename`).
+`panel_spec` emits a feature's rows or actions only when the list names it,
+so absent means an older frontend. The TUI, built with the core, sends every
+one.
+
+**Why.** Desktop frontends install from stores and update apart from the
+binary, and the panel must stay readable one release either side. A 0.11.0
+GNOME sent any row with an action to a submenu, so a connection with a
+`rename` action became an empty submenu that no longer switched profile;
+0.11.0 Plasma and Omarchy opened a copy menu for an action id they did not
+know (found in review).
+
+**Rejected.**
+- *Compare the `version` the frontend sends*: a development build carries the
+  last release's version until the bump, and the footer already reads it for
+  something else.
+- *Infer it from a field only new frontends send* (`renamingAccountId`): an
+  accident of the wire, not a promise, and the next feature would need
+  another.
+- *Make old frontends ignore unknown actions*: they are already installed.
+
+See [architecture/panel-spec.md](architecture/panel-spec.md#the---ui-state-a-frontend-hands-back).
 
 ## Exit nodes
 

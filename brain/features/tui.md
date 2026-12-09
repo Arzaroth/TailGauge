@@ -38,7 +38,7 @@ exist.
 | `h` / Left / `a` | close the pane |
 | `.` | connect or disconnect without opening anything (tsui's key) |
 | `/` | type into the section's search field (`machineSearch`, `mullvadPicker`); Enter keeps, Esc clears |
-| `e` | rename the connection under the cursor, in an open pane, when its row carries `rename`: its line becomes the name, Enter renames, Esc leaves it ([accounts.md](accounts.md#renaming)) |
+| `e` | rename the connection under the cursor, in an open pane, when its row carries `rename`: its line becomes the name, Enter renames, Esc leaves it, Ctrl-C still quits ([accounts.md](accounts.md#renaming)) |
 | `r` | re-read now |
 | Esc | close the pane, quit when none is open |
 | `q`, Ctrl-C | quit |

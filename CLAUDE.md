@@ -94,6 +94,14 @@ below are the ones with an incident behind them.
   review). `every_plasma_label_draws_panel_text_as_plain_text`.
 - **Every subcommand a frontend spells exists.**
   `every_command_the_frontends_invoke_exists` (e2e).
+- **What an older frontend would misdraw is opted into.** Desktop frontends
+  update apart from the binary: a 0.11.0 GNOME turned a connection carrying a
+  `rename` action into an empty submenu that no longer switched profile, and
+  0.11.0 Plasma and Omarchy opened a copy menu for it (found in review). Each
+  frontend lists what it draws in `--ui`'s `features`, and the core emits a
+  new row action, kind or field only when the list names it.
+  `a_frontend_that_does_not_ask_for_a_rename_gets_the_rows_0_11_0_drew`,
+  `every_frontend_asks_for_every_feature_the_panel_offers`.
 
 ### The bar icon describes the machine
 
@@ -206,12 +214,17 @@ leaves them all and joins back what it took, from the networks remembered in
 rename-account ID -- NAME` switches to another, names it and always switches
 back, reporting the first failure. See `brain/features/accounts.md`.
 
-- **Every profile change queues on the profile lock.** A switch or an exit
-  node landing between a rename's two switches acts on the borrowed profile,
-  or is undone by the switch back (upstream Omarchy, 2026-11, guarded it in
-  its one frontend). `switch-account`, `exit-node` and `rename-account` hold
-  `profile-<provider>.lock` in the cache directory, so the second waits.
-  `a_switch_asked_while_a_rename_is_away_waits_for_it_to_come_back`.
+- **Every profile change queues on the profile lock.** A switch, an exit
+  node or the header switch landing between a rename's two switches acts on
+  the borrowed profile, or is undone by the switch back (upstream Omarchy,
+  2026-11, guarded it in its one frontend; `up` and `down` were left out
+  until review). `switch-account`, `exit-node`, `rename-account`, `up`,
+  `down` and `toggle` hold `profile-<provider>.lock` in the cache directory,
+  so the second waits. A flock is per open file, so a command holding it
+  never calls another that takes it (`toggle` calls the `_holding_the_lock`
+  halves).
+  `a_switch_asked_while_a_rename_is_away_waits_for_it_to_come_back`,
+  `the_switch_flipped_while_a_rename_is_away_waits_for_it_to_come_back`.
 - **The name is one argv element after `--`**, never a shell line, and the
   editor draws from a draft held above the row, or a poll's redraw takes what
   was typed. `every_frontend_renames_a_connection_and_keeps_the_draft_across_a_redraw`.

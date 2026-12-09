@@ -59,6 +59,7 @@ Search fields and their empty-result rows are not stops. Tests:
 - **The rename editor** takes every key while it has focus (the Omarchy
   catcher is `blocked`, Plasma's field accepts printable keys, GNOME passes
   editable text through): Enter renames, Escape leaves the name as it was.
+  The TUI's lets Ctrl-C through to quit; `q` is a letter of the name.
 - **Machine copy menus**: Plasma's is a native `QQC2.Menu`
   (`PanelRowView.qml`); Omarchy's popup takes `j`/`k`/arrows and Enter/Space
   itself; GNOME puts copy actions in the machine's submenu.

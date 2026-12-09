@@ -96,8 +96,10 @@ codepoint, what Omarchy draws), `action`, `current`, `busy`, `bold`,
 - **`action`** is the primary click: `copy`, `switchProvider`, `authorize`,
   `switchAccount`, `setExitNode`, `togglePicker`, `selectNetwork`, `update`
   (the header's is `toggle`). **`actions`** are the secondary buttons,
-  `RowAction {id, label, icon, glyph}`: `detail` (Show / Hide details), `send`
-  (only when `can_send_files`), `copy`, `rename` (Rename, on a connection;
+  `RowAction {id, label, icon, glyph, value}`: `detail` (Show / Hide details), `send`
+  (only when `can_send_files`), `copy`, `rename` (Rename, on a connection,
+  only for a frontend whose `features` lists `rename`; its `value` is the
+  profile's own nickname, omitted when empty;
   [accounts.md](../features/accounts.md#renaming)); the header carries
   `refresh`. A
   frontend's single-letter keys follow the actions a row carries
@@ -138,12 +140,20 @@ clap's default):
 | `busy`, `updating`, `actionStatus`, `lastError` | `PanelState` | Work the user asked for, and its words |
 | `switchingAccountId`, `renamingAccountId`, `settingExitNodeId`, `selectingNetworkId` | `PanelState` | Which row is in flight |
 | `version` | `PanelState.version` | The widget's own version, for the footer |
+| `features` | `PanelState.features` | What the frontend can draw beyond 0.11.0's panel (`panel::FEATURES`: `rename`). Absent is an older frontend, which is never sent what it would misdraw; the TUI sends all of them |
 | `phraseIndex` | `ResolveOptions` | Which header phrase to show; frontends tick it every 2.8 s while the panel is open (Plasma and Omarchy only while connected) |
 | `recentRegions` | `ResolveOptions` | Mullvad keys `Country\nCity`, most recent first |
 | `mullvadPickerOpen`, `expandedPeerId` | `ResolveOptions` | What is unfolded |
 
 `ResolveOptions.now_ms` is filled by the binary (`gather::resolve_options`).
 Each frontend drops its override once `header.toggleChecked` agrees with it.
+
+**Something new a frontend has to draw is opted into.** A store-installed
+desktop frontend updates apart from the binary, so the panel stays readable
+one release either side ([distribution.md](distribution.md#stores)): a row
+action, a row kind or a field an older frontend would misdraw is emitted only
+when `features` names it, and a feature a frontend lists that the binary does
+not know is ignored ([decision 0012](../decisions.md#0012-a-frontend-opts-into-what-it-can-draw)).
 
 ## Strings
 

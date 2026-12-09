@@ -20,7 +20,7 @@ a `&'static dyn Backend` with one implementation per provider in
 | `cli` (probed on PATH) | `tailscale` | `netbird` | `zerotier-cli` |
 | `supported` (a parser exists) | true | true | true |
 | `icon`, `glyph` | `network-vpn-symbolic`, U+F0EA0 | `network-workgroup-symbolic`, U+F15C6 | `network-wired-symbolic`, U+F0C26 |
-| `capabilities` | exit nodes, Mullvad, file send, accounts, connection quality, live watch | networks, connection quality | networks, connection quality |
+| `capabilities` | exit nodes, Mullvad, file send, accounts, rename accounts, connection quality, live watch | networks, connection quality | networks, connection quality |
 
 - **Row order is preference order.** With several installed and no choice made,
   the first `supported` installed one in registry order wins, else the first
