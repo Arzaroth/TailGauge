@@ -97,6 +97,29 @@ Item {
                 check.equal("the row lets go when it ends", service.renamingAccountId, "")
             }
 
+            // A second rename asked while one runs waits its turn rather than
+            // being dropped, and goes out once the first ends.
+            Registry.clear()
+            service.renameAccount("aaaa", "Office")
+            service.renameAccount("bbbb", "Home")
+            var renames = function () {
+                return Registry.running.filter(function (p) {
+                    return p.command.join(" ").indexOf("rename-account") !== -1
+                })
+            }
+            check.equal("one rename runs at a time", renames().length, 1)
+            var first = Registry.find("rename-account")
+            if (first) {
+                check.ok("in the order asked", first.command.join(" ").indexOf("Office") !== -1)
+                first.answer("", "", 0)
+                check.equal("the second goes out once the first ends", renames().length, 2)
+                var second = Registry.find("rename-account")
+                check.ok("with its own name", second !== first && second.command.join(" ").indexOf("Home") !== -1)
+                check.equal("and its row is the one in flight", service.renamingAccountId, "bbbb")
+                second.answer("", "", 0)
+                check.equal("nothing is left waiting", service.renamingAccountId, "")
+            }
+
             // Output that is not a panel is reported, not drawn.
             settle(panelJson)
             Registry.clear()

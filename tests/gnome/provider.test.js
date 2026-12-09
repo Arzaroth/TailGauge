@@ -213,6 +213,24 @@ test('a rename hands the name over after --, and says which row waits on it', ()
     assert.equal(svc.lastError, 'tailgauge: could not rename bbbb');
 });
 
+test('a rename asked while another runs waits its turn rather than being dropped', () => {
+    const {svc} = service();
+    svc.renameAccount('aaaa', 'Office');
+    svc.renameAccount('bbbb', 'Home');
+    const renames = () => Gio.__spawned().filter(p => p.real.includes('rename-account'));
+    assert.equal(renames().length, 1, 'one rename runs at a time');
+    const first = Gio.__find('rename-account');
+    assert.deepEqual(first.real.slice(-3), ['aaaa', '--', 'Office'], 'in the order asked');
+
+    first.answer('', '', 0);
+    assert.equal(renames().length, 2, 'the second goes out once the first ends');
+    const second = Gio.__find('rename-account');
+    assert.deepEqual(second.real.slice(-3), ['bbbb', '--', 'Home']);
+    assert.equal(svc.renamingAccountId, 'bbbb', 'and its row is the one in flight');
+    second.answer('', '', 0);
+    assert.equal(svc.renamingAccountId, '', 'nothing is left waiting');
+});
+
 test('a command that worked clears the error it might have set', () => {
     const {svc} = service();
     svc.lastError = 'something earlier';

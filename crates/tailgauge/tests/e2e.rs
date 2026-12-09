@@ -739,6 +739,8 @@ fn every_command_the_frontends_invoke_exists() {
         "_ctl('exitNode', '",
         "_ctl('network', '",
         "_ctl('operator', '",
+        "_ctlArgv(\"",
+        "_ctlArgv('",
     ] {
         let quote = open.chars().last().expect("a quote");
         let mut rest = source.as_str();
