@@ -83,19 +83,65 @@ pub fn parse_accounts(raw: &str) -> AccountsResult {
         accounts.push(account);
     }
 
+    let selected_account_label = account_labels(&accounts)
+        .into_iter()
+        .zip(&accounts)
+        .find(|(_, a)| a.selected == Some(true))
+        .map(|(label, _)| label)
+        .unwrap_or_default();
     AccountsResult {
         selected_account_id: selected.as_ref().map(|a| a.id.clone()).unwrap_or_default(),
-        selected_account_label: selected.as_ref().map(account_label).unwrap_or_default(),
+        selected_account_label,
         accounts,
+    }
+}
+
+/// Every account's label. A label two accounts share is lengthened, only for
+/// the accounts that share it, until none does: the login, then the label
+/// with the login, then the label with the id.
+pub fn account_labels(accounts: &[Account]) -> Vec<String> {
+    let ladders: Vec<Vec<String>> = accounts
+        .iter()
+        .map(|account| {
+            let label = account_label(account);
+            let login = account.account.clone().unwrap_or_default();
+            let mut rungs = vec![label.clone()];
+            if !login.is_empty() {
+                rungs.push(login.clone());
+                rungs.push(format!("{label} ({login})"));
+            }
+            rungs.push(format!("{label} ({})", account.id));
+            rungs
+        })
+        .collect();
+    let mut rung = vec![0; accounts.len()];
+    loop {
+        let labels: Vec<&String> = ladders.iter().zip(&rung).map(|(l, &r)| &l[r]).collect();
+        let mut moved = false;
+        for (i, label) in labels.iter().enumerate() {
+            let shared = labels.iter().filter(|other| *other == label).count() > 1;
+            if shared && rung[i] + 1 < ladders[i].len() {
+                rung[i] += 1;
+                moved = true;
+            }
+        }
+        if !moved {
+            return labels.into_iter().cloned().collect();
+        }
     }
 }
 
 /// What to call an account, in the order a person would recognise it.
 pub fn account_label(account: &Account) -> String {
-    for value in [&account.nickname, &account.tailnet, &account.account] {
-        if let Some(value) = value
-            && !value.is_empty()
-        {
+    let nickname = account
+        .nickname
+        .as_ref()
+        .filter(|nickname| account.account.as_ref() != Some(*nickname));
+    for value in [nickname, account.tailnet.as_ref(), account.account.as_ref()]
+        .into_iter()
+        .flatten()
+    {
+        if !value.is_empty() {
             return value.clone();
         }
     }
@@ -136,6 +182,79 @@ mod tests {
         let parsed = parse_accounts(r#"[{"ID":"7","Name":"Work","Selected":true}]"#);
         assert_eq!(parsed.selected_account_id, "7");
         assert_eq!(parsed.selected_account_label, "Work");
+    }
+
+    #[test]
+    fn a_nickname_that_only_repeats_the_login_yields_to_the_tailnet() {
+        let mirrored = Account {
+            id: "1".into(),
+            nickname: Some("ada@example.com".into()),
+            tailnet: Some("lab.example.com".into()),
+            account: Some("ada@example.com".into()),
+            ..Account::default()
+        };
+        assert_eq!(account_label(&mirrored), "lab.example.com");
+
+        let no_tailnet = Account {
+            tailnet: None,
+            ..mirrored.clone()
+        };
+        assert_eq!(account_label(&no_tailnet), "ada@example.com");
+
+        let chosen = Account {
+            nickname: Some("lab".into()),
+            ..mirrored
+        };
+        assert_eq!(account_label(&chosen), "lab");
+    }
+
+    #[test]
+    fn only_a_shared_label_gives_way_to_the_login() {
+        let on = |id: &str, tailnet: &str, login: &str| Account {
+            id: id.into(),
+            nickname: Some(login.into()),
+            tailnet: Some(tailnet.into()),
+            account: Some(login.into()),
+            ..Account::default()
+        };
+        let accounts = [
+            on("1", "example.com", "ada@example.com"),
+            on("2", "example.com", "admin@example.com"),
+            on("3", "lab.example.com", "ada@example.com"),
+        ];
+        assert_eq!(
+            account_labels(&accounts),
+            ["ada@example.com", "admin@example.com", "lab.example.com"]
+        );
+    }
+
+    #[test]
+    fn a_login_that_lands_on_another_label_is_lengthened_again() {
+        let named = |id: &str, nickname: &str, login: &str| Account {
+            id: id.into(),
+            nickname: Some(nickname.into()),
+            account: Some(login.into()),
+            ..Account::default()
+        };
+        let accounts = [
+            named("a", "work", "ada@example.com"),
+            named("b", "work", "admin@example.com"),
+            named("c", "ada@example.com", "claire@example.com"),
+        ];
+        assert_eq!(
+            account_labels(&accounts),
+            [
+                "work (ada@example.com)",
+                "admin@example.com",
+                "claire@example.com"
+            ]
+        );
+
+        let twins = [
+            named("x", "home", "ada@example.com"),
+            named("y", "home", "ada@example.com"),
+        ];
+        assert_eq!(account_labels(&twins), ["home (x)", "home (y)"]);
     }
 
     #[test]

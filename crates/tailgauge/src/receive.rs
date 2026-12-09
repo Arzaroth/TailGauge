@@ -15,7 +15,7 @@ const STAGING: &str = ".tailgauge-taildrop";
 
 pub fn run(dir: &Path, once: bool) -> anyhow::Result<()> {
     let staging = dir.join(STAGING);
-    std::fs::create_dir_all(&staging)?;
+    make_staging(&staging)?;
 
     // Anything left staged by an interrupted run still deserves delivering.
     deliver(dir, &staging);
@@ -44,6 +44,26 @@ pub fn run(dir: &Path, once: bool) -> anyhow::Result<()> {
             return Ok(());
         }
     }
+}
+
+fn make_staging(staging: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    if let Some(parent) = staging.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    match std::fs::DirBuilder::new().mode(0o700).create(staging) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            if !std::fs::symlink_metadata(staging)?.is_dir() {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::AlreadyExists,
+                    format!("{} is not a directory", staging.display()),
+                ));
+            }
+        }
+        Err(e) => return Err(e),
+    }
+    std::fs::set_permissions(staging, std::fs::Permissions::from_mode(0o700))
 }
 
 fn deliver(dir: &Path, staging: &Path) {
@@ -83,7 +103,7 @@ fn claim_path(dir: &Path, staged: &Path) -> Option<PathBuf> {
 
         // Only a taken name is worth another spin. Anything else failed the
         // link itself, and the file keeps its place in staging for the next run.
-        if !candidate.exists() {
+        if candidate.symlink_metadata().is_err() {
             return None;
         }
     }
@@ -184,6 +204,69 @@ mod tests {
         std::fs::write(&staged, b"body").unwrap();
 
         assert_eq!(claim_path(&dir, &staged).unwrap(), dir.join("notes.md"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_dangling_symlink_holds_its_name() {
+        let dir = scratch("dangling");
+        let staging = dir.join(STAGING);
+        std::fs::create_dir_all(&staging).unwrap();
+        std::os::unix::fs::symlink(dir.join("gone"), dir.join("notes.md")).unwrap();
+        let staged = staging.join("notes.md");
+        std::fs::write(&staged, b"body").unwrap();
+
+        let landed = claim_path(&dir, &staged).unwrap();
+
+        assert_eq!(landed, dir.join("notes-1.md"));
+        assert_eq!(std::fs::read(&landed).unwrap(), b"body");
+        assert!(
+            dir.join("notes.md")
+                .symlink_metadata()
+                .unwrap()
+                .is_symlink()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn staging_is_private_even_when_it_already_existed() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("private");
+        let staging = dir.join(STAGING);
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::set_permissions(&staging, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        make_staging(&staging).unwrap();
+        let mode = std::fs::metadata(&staging).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
+
+        std::fs::remove_dir_all(&staging).unwrap();
+        make_staging(&staging).unwrap();
+        let mode = std::fs::metadata(&staging).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn staging_that_is_not_a_directory_is_refused() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("not-a-dir");
+        let staging = dir.join(STAGING);
+        std::fs::write(&staging, b"").unwrap();
+        std::fs::set_permissions(&staging, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(make_staging(&staging).is_err());
+        let mode = std::fs::metadata(&staging).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o644, "a file in the way keeps its mode");
+
+        std::fs::remove_file(&staging).unwrap();
+        let elsewhere = dir.join("elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap();
+        std::fs::set_permissions(&elsewhere, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &staging).unwrap();
+        assert!(make_staging(&staging).is_err());
+        let mode = std::fs::metadata(&elsewhere).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o755, "a link is not followed");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

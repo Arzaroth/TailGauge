@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two Tailscale profiles on one login get different labels.** Tailscale
+  names a profile after its login, so both read the same in the connections
+  list; a nickname that only repeats the login now gives way to the tailnet,
+  and profiles of different logins that would then share a tailnet label
+  show their logins.
+- **A received Taildrop file is no longer stuck behind a broken symlink.** A
+  dangling symlink in the downloads folder with the incoming file's name left
+  the file in staging on every run; it now lands as `name-1.ext`.
+- **The Taildrop staging folder is private.** Files waiting for delivery
+  were readable by other local users; the folder is now `0700`.
+
 ## [0.11.0]
 
 ### Added

@@ -52,7 +52,9 @@ list in [panel-spec.md](panel-spec.md).
   ZeroTier's switch and its remembered networks, and
   `every_command_the_frontends_invoke_exists`, which greps the frontend sources
   for `tailgauge` argv literals and `_ctl(...)` calls and runs each with
-  `--help`.
+  `--help`. One thing it cannot isolate: NetBird's socket fallback reads the
+  real `/var/run/netbird/`, so `a_netbird_without_its_daemon_is_not_asked`
+  steps aside on a host whose NetBird listens there.
 - Inner unit tests: `main.rs` (alias splicing, update-flag exclusivity,
   `the_installer_the_packages_and_the_updater_write_the_same_aliases`, over
   every file with a `for alias in` loop), `send.rs`,

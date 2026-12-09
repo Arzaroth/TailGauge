@@ -378,8 +378,41 @@ fn the_bar_icon_stays_the_provider_that_connected_first() {
     assert_eq!(panel["bar"]["badge"], "2");
 }
 
+fn host_netbird_listens() -> bool {
+    use socket2::{Domain, SockAddr, Socket, Type};
+    let entries: Vec<PathBuf> = std::fs::read_dir("/var/run/netbird")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    let Some(socket) = tailgauge_core::providers::instance_socket(&entries) else {
+        return false;
+    };
+    let (Ok(probe), Ok(addr)) = (
+        Socket::new(Domain::UNIX, Type::STREAM, None),
+        SockAddr::unix(&socket),
+    ) else {
+        return false;
+    };
+    if probe.set_nonblocking(true).is_err() {
+        return true;
+    }
+    match probe.connect(&addr) {
+        Ok(()) => true,
+        Err(e) => !matches!(
+            e.kind(),
+            std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
+        ),
+    }
+}
+
 #[test]
 fn a_netbird_without_its_daemon_is_not_asked() {
+    if host_netbird_listens() {
+        eprintln!("skipped: this host's NetBird answers in /var/run/netbird");
+        return;
+    }
     let mut machine = Machine::with(&["tailscale", "netbird-switching"]);
     machine.netbird_daemon = None;
     std::fs::remove_file(machine.home.join("netbird.sock")).expect("the daemon stops");

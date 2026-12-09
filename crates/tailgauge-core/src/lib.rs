@@ -21,7 +21,7 @@ pub mod providers;
 pub mod status;
 pub mod zerotier;
 
-pub use accounts::{Account, AccountsResult, account_label, parse_accounts};
+pub use accounts::{Account, AccountsResult, account_label, account_labels, parse_accounts};
 pub use exit_nodes::{mullvad_region_key, mullvad_region_options, parse_exit_node_list};
 pub use netbird::{NetworksResult, parse_netbird_networks, parse_netbird_status};
 pub use network::Network;
