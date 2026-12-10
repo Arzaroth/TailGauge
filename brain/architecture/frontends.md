@@ -21,8 +21,9 @@ Each has one service file that owns the subprocesses (`ProviderService.qml`,
 
 - **Asks.** `refresh()` runs `tailgauge panel --json --ui <json>` where the JSON
   is `_ui()`: shown provider, `busy`, `updating`, `version`, `actionStatus`,
-  `lastError`, the in-flight ids, `active` only while an optimistic toggle is
-  pending, merged with the view's `ui` (`recentRegions`, `mullvadPickerOpen`,
+  `lastError`, the in-flight ids, `features` (what it can draw,
+  [panel-spec.md](panel-spec.md#the---ui-state-a-frontend-hands-back)),
+  `active` only while an optimistic toggle is pending, merged with the view's `ui` (`recentRegions`, `mullvadPickerOpen`,
   `expandedPeerId`, `phraseIndex`). Assigning `ui` re-asks at once (`onUiChanged`
   on the QML services, the `set ui` accessor in `provider.ts`). GNOME's
   `_pushUi` always sends `mullvadPickerOpen: true` and never sends
@@ -34,12 +35,15 @@ Each has one service file that owns the subprocesses (`ProviderService.qml`,
   `activeProviderId` has moved since it was asked (`_askedProviderId`, the
   `asked` closure in `provider.ts`), so a switch mid-poll never draws the old
   provider.
-- **Acts** only through the binary: `_ctl(kind, action, extra)` builds
+- **Acts** only through the binary: `_ctl(kind, action, extra)` runs what
+  `_ctlArgv(action, extra)` builds,
   `tailgauge ctl [--provider <id>] <action>` (`up`, `down`, `switch-account`,
-  `exit-node --peer <payload>`, `select-network <id> [--leave]`, `authorize`);
+  `rename-account <id> -- <name>`, `exit-node --peer <payload>`, `select-network <id> [--leave]`, `authorize`);
   copy is `tailgauge copy <text>`, send is `tailgauge send --peer <payload>`,
   URLs go to `xdg-open`, updates are `tailgauge --check-update [--force]` and
-  `tailgauge --update`. One command per kind runs at a time.
+  `tailgauge --update`. One command per kind runs at a time; a second of the
+  same kind is dropped, except a rename, which waits in `_renames` and runs
+  when the one before it ends.
 - **Shows a click on the same frame.** `_showOptimistically` patches only the
   header (`toggleChecked`, `dimmed`, `crossed`), shallowly so `sections` stays
   the same array and nothing rebuilds; `_desired` (-1, 0, 1) is sent as `active`

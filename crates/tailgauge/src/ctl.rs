@@ -4,6 +4,7 @@
 //! once. That is the whole mechanism: there is no socket to talk to, which is
 //! why binding `tailgauge-ctl toggle` to a key is enough.
 
+use std::fs::{self, File};
 use std::io::{BufRead, BufReader, IsTerminal};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
@@ -13,8 +14,9 @@ use tailgauge_core as core;
 use tailgauge_core::providers::{Capability, ProviderDescriptor, Switch};
 
 use crate::notify::{self, Notification};
+use crate::project::TAILGAUGE;
 use crate::tailscale;
-use selvedge::proc;
+use selvedge::{proc, state};
 
 /// `status` answers a script, so it reports the connection rather than a fault.
 pub const EXIT_DISCONNECTED: u8 = 3;
@@ -122,6 +124,12 @@ fn connected_line(self_name: &str, self_ip: &str) -> String {
 }
 
 pub fn up(provider: &ProviderDescriptor) -> Outcome {
+    up_holding_the_lock(provider, profile_lock(provider))
+}
+
+/// A login left waiting in the browser lets go of the lock as soon as its URL
+/// is out, or `down` and every switch would wait on the user.
+fn up_holding_the_lock(provider: &ProviderDescriptor, lock: Option<File>) -> Outcome {
     let Switch::Connection { up: argv, .. } = provider.backend.switch() else {
         return rejoin(provider);
     };
@@ -136,6 +144,7 @@ pub fn up(provider: &ProviderDescriptor) -> Outcome {
     // login URL on, so it is scraped out of the stream the way the panels do.
     // `up` waits for the login to finish, so the page opens while it waits.
     run_opening_login(&argv, provider.backend.unattended_up_env(), |url| {
+        drop(lock);
         announce(
             "normal",
             "Authorize this device",
@@ -211,6 +220,11 @@ fn login_url(line: &str) -> Option<String> {
 }
 
 pub fn down(provider: &ProviderDescriptor) -> Outcome {
+    let _lock = profile_lock(provider);
+    down_holding_the_lock(provider)
+}
+
+fn down_holding_the_lock(provider: &ProviderDescriptor) -> Outcome {
     let Switch::Connection { down: argv, .. } = provider.backend.switch() else {
         return leave_all(provider);
     };
@@ -307,15 +321,18 @@ fn switch_network(provider: &ProviderDescriptor, network_id: &str, join: bool) -
 }
 
 pub fn toggle(provider: &ProviderDescriptor) -> Outcome {
+    // One lock for the read and the change: a flock is per open file, so
+    // calling `up` or `down` here would wait on this very lock.
+    let lock = profile_lock(provider);
     let core::StatusResult::Ok(status) = read(provider) else {
         return Outcome::Failed(unanswered(provider));
     };
     // Not `on && down || up`: a failed `down` would fall through and turn it
     // back on again.
     if status.running {
-        down(provider)
+        down_holding_the_lock(provider)
     } else {
-        up(provider)
+        up_holding_the_lock(provider, lock)
     }
 }
 
@@ -356,6 +373,7 @@ pub fn exit_node(provider: &ProviderDescriptor, target: Option<&str>) -> Outcome
     let Some(argv) = provider.backend.set_exit_node(requested_node(target)) else {
         return Outcome::Failed(format!("{} cannot set an exit node", provider.label));
     };
+    let _lock = profile_lock(provider);
     if proc::run_quiet(&argv[0], &argv[1..]) {
         return Outcome::Ok;
     }
@@ -372,15 +390,119 @@ fn requested_node(target: &str) -> &str {
     }
 }
 
+/// Held while anything changes which profile is selected, or acts on the
+/// selected one: up, down, toggle, a switch, an exit node and a rename. Renaming a profile that is not selected switches to it and
+/// back, and a switch or an exit node landing in between would act on the
+/// wrong profile: every frontend runs these through here, so they queue here.
+/// Without a lock the command still runs: it is one more race, not a reason
+/// to refuse the user. A rename is the exception, since it is the one that
+/// borrows a profile and could name the wrong one.
+fn profile_lock(provider: &ProviderDescriptor) -> Option<File> {
+    let path = state::cache_dir(&TAILGAUGE).join(format!("profile-{}.lock", provider.id));
+    fs::create_dir_all(path.parent()?).ok()?;
+    let lock = File::create(path).ok()?;
+    lock.lock().ok()?;
+    Some(lock)
+}
+
 pub fn switch_account(provider: &ProviderDescriptor, account_id: &str) -> Outcome {
     let Some(argv) = provider.backend.switch_account(account_id) else {
         return Outcome::Failed(format!("{} has no profiles to switch", provider.label));
     };
+    let _lock = profile_lock(provider);
     if proc::run_quiet(&argv[0], &argv[1..]) {
         return Outcome::Ok;
     }
     announce("critical", "Could not switch profile", account_id);
     Outcome::Failed(format!("could not switch to {account_id}"))
+}
+
+/// Name a profile. The provider names only the selected one, so another is
+/// switched to, named, and switched away from again.
+pub fn rename_account(provider: &ProviderDescriptor, account_id: &str, name: &str) -> Outcome {
+    if account_id.is_empty() {
+        return Outcome::Failed("no profile to rename".into());
+    }
+    if account_id.starts_with('-') {
+        return Outcome::Failed(format!("{account_id} is not a profile"));
+    }
+    if name.trim().is_empty() {
+        return Outcome::Failed(format!("{account_id} needs a name that is not blank"));
+    }
+    if name.chars().any(char::is_control) {
+        return Outcome::Failed(format!(
+            "{account_id} needs a name on one line, without control characters"
+        ));
+    }
+    let name = name.trim();
+    let Some(set) = provider.backend.rename_account(name) else {
+        return Outcome::Failed(format!("{} has no profiles to rename", provider.label));
+    };
+    let Some(_lock) = profile_lock(provider) else {
+        return Outcome::Failed(format!(
+            "could not take the profile lock, so {account_id} was not renamed"
+        ));
+    };
+    let selected = selected_account(provider);
+    match rename_in_turn(provider, account_id, &selected, &set, &mut |argv| {
+        proc::run_quiet(&argv[0], &argv[1..])
+    }) {
+        Ok(()) => Outcome::Ok,
+        Err(why) => {
+            announce("critical", "Could not rename the connection", &why);
+            Outcome::Failed(why)
+        }
+    }
+}
+
+fn selected_account(provider: &ProviderDescriptor) -> String {
+    provider
+        .backend
+        .accounts()
+        .and_then(|argv| crate::gather::run_bounded(&argv, crate::gather::READ_LIMIT))
+        .filter(|out| out.status.success())
+        .map(|out| core::parse_accounts(&String::from_utf8_lossy(&out.stdout)).selected_account_id)
+        .unwrap_or_default()
+}
+
+/// The switch back runs whatever happened before it, and the first failure is
+/// the one reported: a profile put back must not hide a name that was not set.
+fn rename_in_turn(
+    provider: &ProviderDescriptor,
+    account_id: &str,
+    selected: &str,
+    set: &[String],
+    run: &mut dyn FnMut(&[String]) -> bool,
+) -> Result<(), String> {
+    if account_id == selected {
+        return run(set)
+            .then_some(())
+            .ok_or_else(|| format!("could not rename {account_id}"));
+    }
+    if selected.is_empty() {
+        return Err(format!(
+            "could not tell which profile is selected, so {account_id} was not renamed"
+        ));
+    }
+    let (Some(there), Some(back)) = (
+        provider.backend.switch_account(account_id),
+        provider.backend.switch_account(selected),
+    ) else {
+        return Err(format!("{} has no profiles to switch", provider.label));
+    };
+    let renamed = if !run(&there) {
+        Err(format!("could not switch to {account_id} to rename it"))
+    } else if !run(set) {
+        Err(format!("could not rename {account_id}"))
+    } else {
+        Ok(())
+    };
+    let restored = run(&back);
+    renamed.and_then(|()| {
+        restored
+            .then_some(())
+            .ok_or_else(|| format!("renamed {account_id}, but could not switch back to {selected}"))
+    })
 }
 
 pub fn select_network(provider: &ProviderDescriptor, network_id: &str, join: bool) -> Outcome {
@@ -626,8 +748,131 @@ mod tests {
             "NetBird has no user to authorize"
         );
         assert_eq!(
+            why(rename_account(netbird(), "acct-1", "work")),
+            "NetBird has no profiles to rename"
+        );
+        assert_eq!(
             why(select_network(tailscale(), "net-1", true)),
             "Tailscale has no networks"
         );
+    }
+
+    /// Runs a rename against a fake that records each argv and fails the ones
+    /// named, and answers what it ran and what was reported.
+    fn rename_with(
+        account_id: &str,
+        selected: &str,
+        failing: &[&str],
+    ) -> (Vec<String>, Result<(), String>) {
+        let set = tailscale()
+            .backend
+            .rename_account("Home lab")
+            .expect("tailscale names a profile");
+        let mut ran = Vec::new();
+        let outcome = rename_in_turn(tailscale(), account_id, selected, &set, &mut |argv| {
+            let line = argv.join(" ");
+            let ok = !failing.contains(&line.as_str());
+            ran.push(line);
+            ok
+        });
+        (ran, outcome)
+    }
+
+    #[test]
+    fn the_selected_profile_is_named_where_it_stands() {
+        let (ran, outcome) = rename_with("aaaa", "aaaa", &[]);
+        assert_eq!(ran, ["tailscale set --nickname=Home lab"]);
+        assert_eq!(outcome, Ok(()));
+    }
+
+    #[test]
+    fn another_profile_is_switched_to_named_and_switched_away_from() {
+        let (ran, outcome) = rename_with("bbbb", "aaaa", &[]);
+        assert_eq!(
+            ran,
+            [
+                "tailscale switch bbbb",
+                "tailscale set --nickname=Home lab",
+                "tailscale switch aaaa"
+            ]
+        );
+        assert_eq!(outcome, Ok(()));
+    }
+
+    #[test]
+    fn a_failed_rename_still_switches_back_and_says_the_rename_failed() {
+        let (ran, outcome) = rename_with("bbbb", "aaaa", &["tailscale set --nickname=Home lab"]);
+        assert_eq!(
+            ran.last().map(String::as_str),
+            Some("tailscale switch aaaa")
+        );
+        assert_eq!(outcome, Err("could not rename bbbb".into()));
+
+        let (ran, outcome) = rename_with("bbbb", "aaaa", &["tailscale switch bbbb"]);
+        assert_eq!(
+            ran,
+            ["tailscale switch bbbb", "tailscale switch aaaa"],
+            "nothing is named on a profile that was not reached"
+        );
+        assert_eq!(outcome, Err("could not switch to bbbb to rename it".into()));
+    }
+
+    #[test]
+    fn a_profile_left_behind_is_reported_even_when_the_name_was_set() {
+        let (_, outcome) = rename_with("bbbb", "aaaa", &["tailscale switch aaaa"]);
+        assert_eq!(
+            outcome,
+            Err("renamed bbbb, but could not switch back to aaaa".into())
+        );
+    }
+
+    #[test]
+    fn a_rename_that_cannot_tell_where_to_come_back_to_changes_nothing() {
+        let (ran, outcome) = rename_with("bbbb", "", &[]);
+        assert!(ran.is_empty(), "{ran:?}");
+        assert!(outcome.is_err());
+    }
+
+    #[test]
+    fn a_blank_name_is_refused_before_anything_runs() {
+        for blank in ["", "   ", "\t\n"] {
+            assert_eq!(
+                why(rename_account(tailscale(), "aaaa", blank)),
+                "aaaa needs a name that is not blank"
+            );
+        }
+        assert_eq!(
+            why(rename_account(tailscale(), "", "work")),
+            "no profile to rename"
+        );
+    }
+
+    #[test]
+    fn a_profile_id_that_reads_as_an_option_is_refused_before_anything_runs() {
+        for id in ["--list", "-h"] {
+            assert_eq!(
+                why(rename_account(tailscale(), id, "Home")),
+                format!("{id} is not a profile")
+            );
+        }
+    }
+
+    #[test]
+    fn a_name_with_a_control_character_is_refused_before_anything_runs() {
+        for name in [
+            "home\nlab",
+            "home\rlab",
+            "home\tlab",
+            "\u{1b}[31mred",
+            "nul\0",
+            "Home\n",
+            "\tHome",
+        ] {
+            assert_eq!(
+                why(rename_account(tailscale(), "aaaa", name)),
+                "aaaa needs a name on one line, without control characters",
+                "{name:?}"
+            );
+        }
     }
 }

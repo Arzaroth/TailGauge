@@ -283,6 +283,13 @@ fn line<'a>(row: &'a PanelRow, app: &App) -> Line<'a> {
         ));
     }
 
+    if let Some(rename) = app.renaming.as_ref().filter(|r| r.row_id == row.id) {
+        return Line::from(Span::styled(
+            format!(" {}█", rename.draft),
+            Style::default().fg(PRIMARY),
+        ));
+    }
+
     // A caption over a group, brighter than what it labels.
     if row.id.starts_with("caption:") {
         return Line::from(Span::styled(format!(" {}", row.label), Style::default()));
@@ -339,6 +346,11 @@ fn status_bar(frame: &mut Frame, area: Rect, app: &App) {
         ])
     } else if app.working {
         Line::from(Span::styled("Working…", Style::default().fg(YELLOW)))
+    } else if app.renaming.is_some() {
+        Line::from(Span::styled(
+            "type a name · enter to rename · esc to leave it",
+            dim(),
+        ))
     } else if app.editing.is_some() {
         Line::from(Span::styled(
             "type to filter · enter to keep · esc to clear",

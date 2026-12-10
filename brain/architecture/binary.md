@@ -77,9 +77,10 @@ know which provider a panel shows, so frontends always pass `--provider`.
 | `status` | "Connected as NAME (IP)" plus "Exit node: HOST" when the provider has exit nodes; exit 0 connected, **3** (`EXIT_DISCONNECTED`) not connected or not answering |
 | `toggle` | reads status, then `down` or `up` (never `down \|\| up`, which would turn a failed down back on) |
 | `up` / `down` | see [../features/connection.md](../features/connection.md) |
-| `exit-node [NAME \| --peer JSON]` | no arg prints the current one (`tailscale::current_exit_node`); `off`/`none`/`clear` clear it (`requested_node`); `--peer` resolves through `target_of` |
+| `exit-node [NAME \| --peer JSON]` | no arg prints the current one (`tailscale::current_exit_node`); `off`/`none`/`clear` clear it (`requested_node`); `--peer` resolves through `target_of`; setting one holds the profile lock |
 | `exit-nodes` | prints `tailscale exit-node list` |
-| `switch-account ID` | `tailscale switch ID` |
+| `switch-account ID` | `tailscale switch ID`, under the profile lock |
+| `rename-account ID -- NAME` | names a profile: `tailscale set --nickname=NAME` on the selected one, else `switch ID`, set, and always `switch` back, under the profile lock ([../features/accounts.md](../features/accounts.md#renaming)) |
 | `select-network ID [--leave]` | `netbird networks select\|deselect ID` |
 | `authorize` | `sh -c 'pkexec <cli> set --operator="$(id -un)"'` (`authorize_command`) |
 

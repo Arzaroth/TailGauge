@@ -94,6 +94,10 @@ pub struct PanelState {
     pub selected_account_id: String,
     #[serde(rename = "switchingAccountId")]
     pub switching_account_id: String,
+    #[serde(rename = "renamingAccountId")]
+    pub renaming_account_id: String,
+    /// What the frontend says it can draw, from `--ui`.
+    pub features: Vec<String>,
     #[serde(rename = "settingExitNodeId")]
     pub setting_exit_node_id: String,
     #[serde(rename = "accountsAccessDenied")]

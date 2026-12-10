@@ -55,6 +55,25 @@ impl Machine {
                      *) exit 1 ;;\nesac\n",
                     f = fixtures().display()
                 ),
+                // Two profiles, the selected one kept in `selected`. Every
+                // call is logged as it starts; a nickname of `fail` fails and
+                // one of `slow` takes a second.
+                "tailscale-profiles" => format!(
+                    "#!/bin/sh\necho \"$*\" >> \"$HOME/log\"\n\
+                     sel=$(/bin/cat \"$HOME/selected\" 2>/dev/null || echo aaaa)\n\
+                     if [ \"$sel\" = aaaa ]; then a=true; b=false; else a=false; b=true; fi\n\
+                     case \"$1 $2\" in\n\
+                     'status --json') /bin/cat '{f}/status.json' ;;\n\
+                     'switch --list') printf '[{{\"id\":\"aaaa\",\"nickname\":\"work\",\"selected\":%s}},\
+                     {{\"id\":\"bbbb\",\"nickname\":\"personal\",\"selected\":%s}}]\\n' \"$a\" \"$b\" ;;\n\
+                     'switch '*) echo \"$2\" > \"$HOME/selected\" ;;\n\
+                     'set --nickname=fail') exit 1 ;;\n\
+                     'set --nickname=slow') /bin/sleep 1 ;;\n\
+                     'set '*) ;;\n\
+                     'up '*|'down '*) ;;\n\
+                     *) exit 1 ;;\nesac\n",
+                    f = fixtures().display()
+                ),
                 // A daemon that is installed but answering nothing, which is
                 // what a stopped service looks like.
                 "tailscale-down" => "#!/bin/sh\nexit 1\n".to_string(),
@@ -72,9 +91,12 @@ impl Machine {
                     "#!/bin/sh\ncase \"$1\" in\n\
                      up) echo 'To authenticate, visit:' >&2\n\
                          echo '\thttps://login.tailscale.com/a/e2e' >&2\n\
+                         : > \"$HOME/waiting\"\n\
                          i=0\n\
-                         while [ ! -e \"$HOME/opened\" ] && [ $i -lt 50 ]; do /bin/sleep 0.1; i=$((i+1)); done\n\
-                         [ -e \"$HOME/opened\" ] && : > \"$HOME/opened-while-waiting\" ;;\n\
+                         while [ ! -e \"$HOME/opened\" ] && [ ! -e \"$HOME/release\" ] && [ $i -lt 300 ]; do /bin/sleep 0.1; i=$((i+1)); done\n\
+                         [ -e \"$HOME/opened\" ] && : > \"$HOME/opened-while-waiting\"\n\
+                         : > \"$HOME/login-ended\" ;;\n\
+                     down) : > \"$HOME/down\" ;;\n\
                      status) /bin/cat '{f}/status.json' ;;\n\
                      *) exit 1 ;;\nesac\n",
                     f = fixtures().display()
@@ -142,7 +164,10 @@ impl Machine {
                 other => panic!("no fake {other}"),
             };
             let name = match *cli {
-                "tailscale-down" | "tailscale-login" | "tailscale-switching" => "tailscale",
+                "tailscale-down"
+                | "tailscale-login"
+                | "tailscale-switching"
+                | "tailscale-profiles" => "tailscale",
                 "netbird-switching" | "netbird-login" => "netbird",
                 "zerotier" | "zerotier-denied" => "zerotier-cli",
                 other => other,
@@ -701,19 +726,24 @@ fn every_command_the_frontends_invoke_exists() {
     for open in [
         "_ctl(actionProc, \"",
         "_ctl(switchProc, \"",
+        "_ctl(renameProc, \"",
         "_ctl(exitNodeProc, \"",
         "_ctl(selectNetworkProc, \"",
         "_ctl(operatorProc, \"",
         "_ctl(\"action\", \"",
         "_ctl(\"switch\", \"",
+        "_ctl(\"rename\", \"",
         "_ctl(\"exitNode\", \"",
         "_ctl(\"network\", \"",
         "_ctl(\"operator\", \"",
         "_ctl('action', '",
         "_ctl('switch', '",
+        "_ctl('rename', '",
         "_ctl('exitNode', '",
         "_ctl('network', '",
         "_ctl('operator', '",
+        "_ctlArgv(\"",
+        "_ctlArgv('",
     ] {
         let quote = open.chars().last().expect("a quote");
         let mut rest = source.as_str();
@@ -1029,4 +1059,239 @@ fn a_zerotier_that_refuses_this_user_says_so_rather_than_reading_as_off() {
     let (code, _, stderr) = machine.run(&["ctl", "--provider", "zerotier", "toggle"]);
     assert_eq!(code, 1);
     assert!(stderr.contains("refuses this user"), "{stderr}");
+}
+
+impl Machine {
+    /// What the fake was asked to change, in order: the reads are left out.
+    fn profile_calls(&self) -> Vec<String> {
+        std::fs::read_to_string(self.home.join("log"))
+            .unwrap_or_default()
+            .lines()
+            .filter(|l| !l.starts_with("switch --list") && !l.starts_with("status"))
+            .map(str::to_string)
+            .collect()
+    }
+
+    fn selected(&self) -> String {
+        std::fs::read_to_string(self.home.join("selected"))
+            .map(|s| s.trim().to_string())
+            .unwrap_or_else(|_| "aaaa".into())
+    }
+}
+
+#[test]
+fn renaming_another_connection_switches_to_it_names_it_and_comes_back() {
+    let machine = Machine::with(&["tailscale-profiles"]);
+    let (code, _, stderr) = machine.run(&[
+        "ctl",
+        "--provider",
+        "tailscale",
+        "rename-account",
+        "bbbb",
+        "--",
+        "-home lab",
+    ]);
+    assert_eq!(code, 0, "{stderr}");
+    assert_eq!(
+        machine.profile_calls(),
+        ["switch bbbb", "set --nickname=-home lab", "switch aaaa"]
+    );
+    assert_eq!(machine.selected(), "aaaa");
+
+    let (code, _, stderr) = machine.run(&["ctl", "rename-account", "aaaa", "--", "Office"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert_eq!(
+        machine.profile_calls().last().map(String::as_str),
+        Some("set --nickname=Office"),
+        "the selected profile is named where it stands"
+    );
+}
+
+#[test]
+fn a_rename_that_fails_still_comes_back_and_says_so() {
+    let machine = Machine::with(&["tailscale-profiles"]);
+    let (code, _, stderr) = machine.run(&["ctl", "rename-account", "bbbb", "--", "fail"]);
+    assert_ne!(code, 0);
+    assert!(stderr.contains("could not rename bbbb"), "{stderr}");
+    assert_eq!(
+        machine.profile_calls(),
+        ["switch bbbb", "set --nickname=fail", "switch aaaa"]
+    );
+    assert_eq!(machine.selected(), "aaaa");
+
+    let (code, _, stderr) = machine.run(&["ctl", "rename-account", "bbbb", "--", "  "]);
+    assert_ne!(code, 0);
+    assert!(stderr.contains("not blank"), "{stderr}");
+    assert_eq!(
+        machine.profile_calls().len(),
+        3,
+        "nothing ran for a blank name"
+    );
+
+    let (code, _, stderr) = machine.run(&["ctl", "rename-account", "bbbb", "--", "two\nlines"]);
+    assert_ne!(code, 0);
+    assert!(stderr.contains("without control characters"), "{stderr}");
+    assert_eq!(
+        machine.profile_calls().len(),
+        3,
+        "nothing ran for a name on two lines"
+    );
+}
+
+#[test]
+fn a_frontend_that_does_not_ask_for_a_rename_is_not_offered_one() {
+    let machine = Machine::with(&["tailscale-profiles"]);
+    let actions = |ui: &str| -> Vec<Value> {
+        section(&machine.panel(ui), "connections")["rows"]
+            .as_array()
+            .expect("rows")
+            .iter()
+            .filter(|r| r["kind"] == "account")
+            .map(|r| r["actions"].clone())
+            .collect()
+    };
+    let older = actions(r#"{"activeProviderId":"tailscale","version":"0.11.0"}"#);
+    assert_eq!(older.len(), 2);
+    assert!(
+        older
+            .iter()
+            .all(|a| a.as_array().is_some_and(Vec::is_empty)),
+        "{older:?}"
+    );
+    let newer = actions(r#"{"activeProviderId":"tailscale","features":["rename"]}"#);
+    assert!(newer.iter().all(|a| a[0]["id"] == "rename"), "{newer:?}");
+}
+
+#[test]
+fn a_switch_asked_while_a_rename_is_away_waits_for_it_to_come_back() {
+    let machine = Machine::with(&["tailscale-profiles"]);
+    let mut rename = machine
+        .command(&["ctl", "rename-account", "bbbb", "--", "slow"])
+        .spawn()
+        .expect("the rename starts");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !machine
+        .profile_calls()
+        .iter()
+        .any(|l| l == "set --nickname=slow")
+    {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the rename never got going"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+
+    let (code, _, stderr) = machine.run(&["ctl", "switch-account", "bbbb"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(rename.wait().expect("the rename ends").success());
+    assert_eq!(
+        machine.profile_calls(),
+        [
+            "switch bbbb",
+            "set --nickname=slow",
+            "switch aaaa",
+            "switch bbbb"
+        ],
+        "the switch landed inside the rename"
+    );
+    assert_eq!(
+        machine.selected(),
+        "bbbb",
+        "the user's switch is the one that stands"
+    );
+}
+
+#[test]
+fn the_switch_flipped_while_a_rename_is_away_waits_for_it_to_come_back() {
+    for (asked, ran) in [("down", "down"), ("toggle", "down"), ("up", "up")] {
+        let machine = Machine::with(&["tailscale-profiles"]);
+        let mut rename = machine
+            .command(&["ctl", "rename-account", "bbbb", "--", "slow"])
+            .spawn()
+            .expect("the rename starts");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !machine
+            .profile_calls()
+            .iter()
+            .any(|l| l == "set --nickname=slow")
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the rename never got going"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+
+        let (code, _, stderr) = machine.run(&["ctl", asked]);
+        assert_eq!(code, 0, "{asked}: {stderr}");
+        assert!(rename.wait().expect("the rename ends").success());
+        assert_eq!(
+            machine.profile_calls(),
+            ["switch bbbb", "set --nickname=slow", "switch aaaa", ran],
+            "{asked} landed on the profile the rename borrowed"
+        );
+    }
+}
+
+#[test]
+fn a_profile_id_that_reads_as_an_option_renames_nothing() {
+    let machine = Machine::with(&["tailscale-profiles"]);
+    let (code, _, stderr) = machine.run(&["ctl", "rename-account", "--", "--list", "Home"]);
+    assert_ne!(code, 0);
+    assert!(stderr.contains("is not a profile"), "{stderr}");
+    assert_eq!(machine.profile_calls(), Vec::<String>::new());
+}
+
+#[test]
+fn a_rename_without_the_profile_lock_runs_nothing() {
+    let machine = Machine::with(&["tailscale-profiles"]);
+    std::fs::write(machine.home.join("cache"), "").expect("a cache that is not a directory");
+    let (code, _, stderr) = machine.run(&["ctl", "rename-account", "bbbb", "--", "Home"]);
+    assert_ne!(code, 0);
+    assert!(stderr.contains("profile lock"), "{stderr}");
+    assert_eq!(machine.profile_calls(), Vec::<String>::new());
+    assert_eq!(machine.selected(), "aaaa");
+}
+
+#[test]
+fn a_login_left_waiting_does_not_hold_the_switch() {
+    let machine = Machine::with(&["tailscale-login"]);
+    let mut up = machine
+        .command(&["ctl", "up"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .expect("up starts");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
+    while !machine.home.join("waiting").exists() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the login never got going"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+
+    let started = std::time::Instant::now();
+    let (code, _, stderr) = machine.run(&["ctl", "down"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(
+        machine.home.join("down").exists(),
+        "down never reached the CLI"
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(3),
+        "down waited {:?} on a login nobody finished",
+        started.elapsed()
+    );
+    assert!(
+        up.try_wait().expect("up is still there").is_none(),
+        "the login had already given up, so down proves nothing"
+    );
+    assert!(
+        !machine.home.join("login-ended").exists(),
+        "the login had already ended, so down proves nothing"
+    );
+    std::fs::write(machine.home.join("release"), "").expect("the login is let go");
+    let _ = up.wait();
 }

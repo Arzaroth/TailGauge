@@ -301,6 +301,110 @@ fn every_frontend_keeps_its_search_field_across_a_redraw() {
     assert!(gnome.contains("signature !== this._signature"));
 }
 
+/// A connection is renamed through `ctl rename-account`, whose name follows
+/// `--` so one starting with a dash is not read as a flag, and the editor
+/// reads its text from a draft held above the row: a poll redraws the row,
+/// and a draft held in it went with it.
+#[test]
+fn every_frontend_renames_a_connection_and_keeps_the_draft_across_a_redraw() {
+    for (name, service, call) in [
+        (
+            "plasma",
+            "plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml",
+            r#""rename-account", [accountId, "--", nickname]"#,
+        ),
+        (
+            "omarchy",
+            "omarchy/arzaroth.tailgauge/Service.qml",
+            r#""rename-account", [accountId, "--", nickname]"#,
+        ),
+        (
+            "gnome",
+            "gnome/tailgauge@arzaroth.github.io/provider.ts",
+            "'rename-account', [accountId, '--', nickname]",
+        ),
+        (
+            "tui",
+            "crates/tailgauge/src/tui.rs",
+            "crate::ctl::rename_account(provider, &id, &name)",
+        ),
+    ] {
+        assert!(
+            repo_file(service).contains(call),
+            "{name} does not rename through ctl with the name after --"
+        );
+    }
+    for (name, panel, action, draft) in [
+        (
+            "plasma",
+            "plasma/org.tailgauge.plasmoid/contents/ui/FullRep.qml",
+            r#"actionId === "rename""#,
+            "text: rowGroup.isRenaming ? full.renameDraft",
+        ),
+        (
+            "omarchy",
+            "omarchy/arzaroth.tailgauge/Panel.qml",
+            r#"actionId === "rename""#,
+            "text: rowGroup.isRenaming ? root.renameDraft",
+        ),
+        (
+            "gnome",
+            "gnome/tailgauge@arzaroth.github.io/extension.ts",
+            "action.id === 'rename'",
+            "text: rename.draft",
+        ),
+    ] {
+        let source = repo_file(panel);
+        assert!(source.contains(action), "{name} offers no rename");
+        assert!(
+            source.contains(r#"=== "rename") return String(actions[i].value || "")"#)
+                || source.contains("action.id === 'rename')?.value ?? ''"),
+            "{name} decides for itself what counts as an unchanged name"
+        );
+        assert!(
+            source.contains(draft),
+            "{name} keeps the draft in the field, where a redraw loses it"
+        );
+    }
+}
+
+/// A frontend lists in `--ui` what it can draw, and is offered nothing else:
+/// a desktop frontend updates apart from the binary, and one that does not
+/// list a feature is drawn the panel it was written for.
+#[test]
+fn every_frontend_asks_for_every_feature_the_panel_offers() {
+    for (name, service, quote) in [
+        (
+            "plasma",
+            "plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml",
+            '"',
+        ),
+        ("omarchy", "omarchy/arzaroth.tailgauge/Service.qml", '"'),
+        (
+            "gnome",
+            "gnome/tailgauge@arzaroth.github.io/provider.ts",
+            '\'',
+        ),
+    ] {
+        let source = repo_file(service);
+        let listed = source
+            .split_once("features: [")
+            .and_then(|(_, rest)| rest.split_once(']'))
+            .map(|(list, _)| list)
+            .unwrap_or_else(|| panic!("{name} sends no features"));
+        for feature in tailgauge_core::panel::FEATURES {
+            assert!(
+                listed.contains(&format!("{quote}{feature}{quote}")),
+                "{name} does not ask for {feature}"
+            );
+        }
+    }
+    assert!(
+        repo_file("crates/tailgauge/src/tui.rs").contains("features: FEATURES"),
+        "the TUI asks for what its own build offers"
+    );
+}
+
 /// The panel says what a row is findable by and hands it over as `searchKey`.
 /// A frontend that builds a haystack of its own is a fourth search behaviour.
 #[test]

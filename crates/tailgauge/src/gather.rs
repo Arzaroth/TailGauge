@@ -47,6 +47,11 @@ pub struct Ui {
     pub last_error: String,
     #[serde(rename = "switchingAccountId")]
     pub switching_account_id: String,
+    #[serde(rename = "renamingAccountId")]
+    pub renaming_account_id: String,
+    /// What this frontend can draw beyond what 0.11.0 could. Absent is an
+    /// older frontend, which is offered nothing it would misdraw.
+    pub features: Vec<String>,
     #[serde(rename = "settingExitNodeId")]
     pub setting_exit_node_id: String,
     #[serde(rename = "selectingNetworkId")]
@@ -361,6 +366,8 @@ pub fn panel_state(ui: &Ui) -> PanelState {
         action_status: ui.action_status.clone(),
         last_error: ui.last_error.clone(),
         switching_account_id: ui.switching_account_id.clone(),
+        renaming_account_id: ui.renaming_account_id.clone(),
+        features: ui.features.clone(),
         setting_exit_node_id: ui.setting_exit_node_id.clone(),
         selecting_network_id: ui.selecting_network_id.clone(),
         update: Some(update_info()),

@@ -78,6 +78,49 @@ Item {
             }
             service.activeProviderId = ""
 
+            // A rename hands the name over after --, as one argument whatever
+            // it holds, says which row is in flight, and lets go when it ends.
+            settle(panelJson)
+            Registry.clear()
+            service.renameAccount("bbbb", "   ")
+            check.equal("a blank name runs nothing", Registry.find("rename-account"), null)
+            service.renameAccount("bbbb", " it's; $(touch pwned) ")
+            var renaming = Registry.find("rename-account")
+            check.ok("the rename went out", renaming !== null)
+            if (renaming) {
+                var script = check.unquote(renaming.commandLine.substring("sh -c ".length))
+                check.ok("the trimmed name follows -- as one quoted argument",
+                         script.indexOf("'rename-account' 'bbbb' '--' 'it'\\''s; $(touch pwned)'") !== -1)
+                check.equal("the row is in flight", service.renamingAccountId, "bbbb")
+                check.equal("and the binary is told so", service._ui().renamingAccountId, "bbbb")
+                check.ok("it is work the user asked for", service.busy)
+                renaming.answer("", "", 0)
+                check.equal("the row lets go when it ends", service.renamingAccountId, "")
+            }
+
+            // A second rename asked while one runs waits its turn rather than
+            // being dropped, and goes out once the first ends.
+            Registry.clear()
+            service.renameAccount("aaaa", "Office")
+            service.renameAccount("bbbb", "Home")
+            var renames = function () {
+                return Registry.running.filter(function (p) {
+                    return p.commandLine.indexOf("rename-account") !== -1
+                })
+            }
+            check.equal("one rename runs at a time", renames().length, 1)
+            var first = Registry.find("rename-account")
+            if (first) {
+                check.ok("in the order asked", first.commandLine.indexOf("Office") !== -1)
+                first.answer("", "", 0)
+                check.equal("the second goes out once the first ends", renames().length, 2)
+                var second = Registry.find("rename-account")
+                check.ok("with its own name", second !== first && second.commandLine.indexOf("Home") !== -1)
+                check.equal("and its row is the one in flight", service.renamingAccountId, "bbbb")
+                second.answer("", "", 0)
+                check.equal("nothing is left waiting", service.renamingAccountId, "")
+            }
+
             // Output that is not a panel is reported, not drawn.
             settle(panelJson)
             Registry.clear()

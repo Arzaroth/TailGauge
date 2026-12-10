@@ -20,7 +20,7 @@ a `&'static dyn Backend` with one implementation per provider in
 | `cli` (probed on PATH) | `tailscale` | `netbird` | `zerotier-cli` |
 | `supported` (a parser exists) | true | true | true |
 | `icon`, `glyph` | `network-vpn-symbolic`, U+F0EA0 | `network-workgroup-symbolic`, U+F15C6 | `network-wired-symbolic`, U+F0C26 |
-| `capabilities` | exit nodes, Mullvad, file send, accounts, connection quality, live watch | networks, connection quality | networks, connection quality |
+| `capabilities` | exit nodes, Mullvad, file send, accounts, rename accounts, connection quality, live watch | networks, connection quality | networks, connection quality |
 
 - **Row order is preference order.** With several installed and no choice made,
   the first `supported` installed one in registry order wins, else the first
@@ -62,6 +62,7 @@ a `&'static dyn Backend` with one implementation per provider in
 | exit-node list | `tailscale exit-node list` | - | - |
 | set exit node | `tailscale set --exit-node=<target>` (empty clears) | - | - |
 | profiles | `tailscale switch --list --json`, `tailscale switch <id>` | - | - |
+| rename profile (selected one only) | `tailscale set --nickname=<name>` | - | - |
 | networks | - | `netbird networks list`, `netbird networks select\|deselect <id>` | `zerotier-cli -j listnetworks`, `zerotier-cli join\|leave <id>` |
 | events (`live_watch`) | `tailscale debug watch-ipn` | - | - |
 | authorize | `pkexec tailscale set --operator="$(id -un)"` | - | `pkexec cat .../authtoken.secret` into a private temp file, moved onto `~/.zeroTierOneAuthToken` |

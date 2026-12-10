@@ -69,6 +69,10 @@ so the skew is reported in two places:
   installed frontend whose version differs or is unreadable (`tailgauge
   --install-frontend <id>`), and a GNOME install with no compiled schemas.
 
+It is also survived: a frontend lists what it can draw in `--ui`'s
+`features`, and a newer binary sends an older frontend nothing it would
+misdraw ([../architecture/panel-spec.md](../architecture/panel-spec.md#the---ui-state-a-frontend-hands-back)).
+
 ## `--install-frontend NAME|all`
 
 Installs payloads from the release matching the binary's own version, for a

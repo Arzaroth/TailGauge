@@ -49,6 +49,7 @@ Item {
     property bool updating: false
     property string version: ""
     property string switchingAccountId: ""
+    property string renamingAccountId: ""
     property string settingExitNodeId: ""
     property string selectingNetworkId: ""
 
@@ -86,7 +87,7 @@ Item {
     property var _inflight: ({})
     property int _seq: 0
     property int _userInflight: 0
-    readonly property var _userKinds: ["action", "switch", "exitNode", "network", "operator", "applyUpdate"]
+    readonly property var _userKinds: ["action", "switch", "rename", "exitNode", "network", "operator", "applyUpdate"]
 
     function _run(kind, argv) {
         if (root._inflight[kind]) return false
@@ -199,11 +200,13 @@ Item {
 
         // Every other command is an action: it either worked, or it said why.
         if (kind === "switch") root.switchingAccountId = ""
+        else if (kind === "rename") root.renamingAccountId = ""
         else if (kind === "exitNode") root.settingExitNodeId = ""
         else if (kind === "network") root.selectingNetworkId = ""
         root.actionStatus = ""
         root.lastError = exitCode === 0 ? "" : (stderr.trim() || "The command failed")
         delayedRefresh.restart()
+        if (kind === "rename") root._nextRename()
     }
 
     // ---- asking ------------------------------------------------------------
@@ -220,6 +223,8 @@ Item {
             actionStatus: root.actionStatus,
             lastError: root.lastError,
             switchingAccountId: root.switchingAccountId,
+            renamingAccountId: root.renamingAccountId,
+            features: ["rename"],
             settingExitNodeId: root.settingExitNodeId,
             selectingNetworkId: root.selectingNetworkId
         }
@@ -252,11 +257,15 @@ Item {
     // Every command is the binary's. Nothing here names a provider's CLI, so
     // one provider's argv can never be fired at another's daemon.
     function _ctl(kind, action, extra) {
+        return _run(kind, _ctlArgv(action, extra))
+    }
+
+    function _ctlArgv(action, extra) {
         var argv = ["tailgauge", "ctl"]
         if (root.activeProviderId !== "") argv = argv.concat(["--provider", root.activeProviderId])
         argv.push(action)
         if (extra !== undefined) argv = argv.concat(extra)
-        return _run(kind, argv)
+        return argv
     }
 
     // The click shows on the frame it was clicked rather than a round trip
@@ -307,6 +316,26 @@ Item {
         var accountId = String(id || "")
         if (!installed || accountId === "") return
         if (_ctl("switch", "switch-account", [accountId])) switchingAccountId = accountId
+    }
+
+    function renameAccount(id, name) {
+        var accountId = String(id || "")
+        var nickname = String(name || "").trim()
+        if (!installed || accountId === "" || nickname === "") return
+        _renames = _renames.concat([{ id: accountId, argv: _ctlArgv("rename-account", [accountId, "--", nickname]) }])
+        _nextRename()
+    }
+
+    // A rename asked while another runs waits its turn rather than being
+    // dropped.
+    property var _renames: []
+
+    function _nextRename() {
+        if (root._inflight["rename"] || _renames.length === 0) return
+        var next = _renames[0]
+        _renames = _renames.slice(1)
+        renamingAccountId = next.id
+        _run("rename", next.argv)
     }
 
     // The row's payload goes back as it came: which address a peer is reached

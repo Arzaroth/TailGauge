@@ -45,6 +45,14 @@ impl Backend for Tailscale {
         Some(argv(&["tailscale", "switch", account_id]))
     }
 
+    fn rename_account(&self, nickname: &str) -> Option<Vec<String>> {
+        Some(vec![
+            "tailscale".into(),
+            "set".into(),
+            format!("--nickname={nickname}"),
+        ])
+    }
+
     fn authorization(&self) -> Option<Authorization> {
         Some(Authorization {
             command: r#"pkexec tailscale set --operator="$(id -un)""#,

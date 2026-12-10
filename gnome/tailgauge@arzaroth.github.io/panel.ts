@@ -15,6 +15,7 @@ export interface RowAction {
     label: string;
     icon: string;
     glyph: string;
+    value?: string;
 }
 
 export interface PanelRow {
@@ -123,6 +124,8 @@ export interface Ui {
     actionStatus?: string;
     lastError?: string;
     switchingAccountId?: string;
+    renamingAccountId?: string;
+    features?: string[];
     settingExitNodeId?: string;
     selectingNetworkId?: string;
     phraseIndex?: number;

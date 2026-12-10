@@ -77,6 +77,62 @@ Item {
             check.ok("the send one carries its peer",
                      Registry.detachedCommands[1].indexOf("send --peer") !== -1)
 
+            // A rename hands the name over after --, says which row is in
+            // flight, and lets go when it ends.
+            settle(panelJson)
+            Registry.clear()
+            service.renameAccount("bbbb", "   ")
+            check.equal("a blank name runs nothing", Registry.find("rename-account"), null)
+            service.renameAccount("bbbb", " -home lab ")
+            var renaming = Registry.find("rename-account")
+            check.ok("the rename went out", renaming !== null)
+            if (renaming) {
+                var argv = renaming.command
+                check.equal("the trimmed name follows --",
+                            argv.slice(argv.length - 4).join("|"), "rename-account|bbbb|--|-home lab")
+                check.equal("the row is in flight", service.renamingAccountId, "bbbb")
+                check.equal("and the binary is told so", service._ui().renamingAccountId, "bbbb")
+                check.ok("it is work the user asked for", service.busy)
+                renaming.answer("", "", 0)
+                check.equal("the row lets go when it ends", service.renamingAccountId, "")
+            }
+
+            // A second rename asked while one runs waits its turn rather than
+            // being dropped, and goes out once the first ends.
+            Registry.clear()
+            service.renameAccount("aaaa", "Office")
+            service.renameAccount("bbbb", "Home")
+            var renames = function () {
+                return Registry.running.filter(function (p) {
+                    return p.command.join(" ").indexOf("rename-account") !== -1
+                })
+            }
+            check.equal("one rename runs at a time", renames().length, 1)
+            var first = Registry.find("rename-account")
+            if (first) {
+                check.ok("in the order asked", first.command.join(" ").indexOf("Office") !== -1)
+                first.answer("", "", 0)
+                check.equal("the second goes out once the first ends", renames().length, 2)
+                var second = Registry.find("rename-account")
+                check.ok("with its own name", second !== first && second.command.join(" ").indexOf("Home") !== -1)
+                check.equal("and its row is the one in flight", service.renamingAccountId, "bbbb")
+                second.answer("", "", 0)
+                check.equal("nothing is left waiting", service.renamingAccountId, "")
+            }
+
+            // A rename that cannot start is reported, and the next one still
+            // goes out.
+            Registry.clear()
+            Registry.failStarts = true
+            service.renameAccount("aaaa", "Office")
+            Registry.failStarts = false
+            check.equal("a rename that never started lets its row go", service.renamingAccountId, "")
+            check.ok("and says so", service.lastError.length > 0)
+            service.renameAccount("bbbb", "Home")
+            var nextRename = Registry.find("bbbb -- Home")
+            check.ok("the next rename still goes out", nextRename !== null && nextRename.running)
+            if (nextRename) nextRename.answer("", "", 0)
+
             // Output that is not a panel is reported, not drawn.
             settle(panelJson)
             Registry.clear()

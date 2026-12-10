@@ -1277,6 +1277,119 @@ fn a_busy_row_reports_which_command_it_is_waiting_on() {
 }
 
 #[test]
+fn every_connection_offers_a_rename_and_waits_on_it() {
+    let personal_id = ACCOUNTS
+        .accounts
+        .iter()
+        .find(|a| a.selected != Some(true))
+        .map(|a| a.id.clone())
+        .expect("a second account");
+    let renaming = PanelState {
+        renaming_account_id: personal_id.clone(),
+        features: vec![core::panel::FEATURE_RENAME.into()],
+        ..state()
+    };
+    let panel = resolve(&renaming);
+    let accounts: Vec<_> = rows_of(&panel, "connections")
+        .iter()
+        .filter(|r| r.kind == "account")
+        .collect();
+    assert_eq!(accounts.len(), ACCOUNTS.accounts.len());
+    for r in accounts {
+        assert!(core::panel::panel_row_has_action(r, "rename"), "{}", r.id);
+        assert_eq!(r.actions[0].label, "Rename");
+        assert_eq!(r.busy, r.id == format!("account:{personal_id}"), "{}", r.id);
+    }
+}
+
+#[test]
+fn a_frontend_that_does_not_ask_for_a_rename_gets_the_rows_0_11_0_drew() {
+    let older = resolve(&state());
+    let newer = resolve(&PanelState {
+        features: vec![core::panel::FEATURE_RENAME.into()],
+        ..state()
+    });
+    let accounts = |panel: &Panel| -> Vec<PanelRow> {
+        rows_of(panel, "connections")
+            .iter()
+            .filter(|r| r.kind == "account")
+            .cloned()
+            .collect()
+    };
+    let (older, newer) = (accounts(&older), accounts(&newer));
+    assert_eq!(older.len(), ACCOUNTS.accounts.len());
+    for (old, new) in older.iter().zip(&newer) {
+        assert!(
+            old.actions.is_empty(),
+            "{} offers {:?}",
+            old.id,
+            old.actions
+        );
+        assert_eq!(
+            *old,
+            PanelRow {
+                actions: Vec::new(),
+                ..new.clone()
+            },
+            "only the action is held back"
+        );
+    }
+}
+
+#[test]
+fn a_rename_compares_against_the_profiles_own_nickname_rather_than_its_label() {
+    let one_login = core::parse_accounts(&fixture("accounts-one-login.json"));
+    let mut accounts = one_login.accounts;
+    accounts[1].nickname = None;
+    let panel = resolve(&PanelState {
+        accounts,
+        selected_account_id: one_login.selected_account_id,
+        features: vec![core::panel::FEATURE_RENAME.into()],
+        ..state()
+    });
+    let renames: Vec<(&str, &str)> = rows_of(&panel, "connections")
+        .iter()
+        .filter(|r| r.kind == "account")
+        .map(|r| (r.label.as_str(), r.actions[0].value.as_str()))
+        .collect();
+    assert_eq!(
+        renames,
+        [("example.com", "ada@example.com"), ("lab.example.com", "")],
+        "the label on display is a name the user can still pin"
+    );
+    let row = serde_json::to_value(&rows_of(&panel, "connections")[1]).expect("a row");
+    assert!(
+        row["actions"][0].get("value").is_none(),
+        "no nickname is no value: {row}"
+    );
+}
+
+#[test]
+fn only_a_provider_that_can_name_a_profile_is_asked_to() {
+    for provider in core::providers::PROVIDERS {
+        assert_eq!(
+            provider.backend.rename_account("work").is_some(),
+            provider.capabilities.rename_accounts,
+            "{}",
+            provider.id
+        );
+        assert!(
+            provider.capabilities.accounts || !provider.capabilities.rename_accounts,
+            "{} names profiles it has none of",
+            provider.id
+        );
+    }
+    let argv = core::providers::provider_by_id("tailscale")
+        .and_then(|p| p.backend.rename_account("it's; $(work)"))
+        .expect("tailscale names a profile");
+    assert_eq!(
+        argv,
+        ["tailscale", "set", "--nickname=it's; $(work)"],
+        "the name is one argument, never a line for a shell"
+    );
+}
+
+#[test]
 fn the_update_section_is_hidden_until_there_is_an_update() {
     let panel = resolve(&state());
     let update = section(&panel, "update");

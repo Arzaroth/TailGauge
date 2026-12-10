@@ -215,6 +215,8 @@ enum CtlAction {
     },
     /// Switch to another profile of the active provider.
     SwitchAccount { id: String },
+    /// Name a profile of the active provider: `rename-account ID -- NAME`.
+    RenameAccount { id: String, name: String },
     /// Join a network, or leave it with --leave.
     SelectNetwork {
         id: String,
@@ -285,6 +287,9 @@ fn main() -> ExitCode {
                     settle(ctl::exit_node(provider, resolved.as_deref()))
                 }
                 CtlAction::SwitchAccount { id } => settle(ctl::switch_account(provider, &id)),
+                CtlAction::RenameAccount { id, name } => {
+                    settle(ctl::rename_account(provider, &id, &name))
+                }
                 CtlAction::SelectNetwork { id, leave } => {
                     settle(ctl::select_network(provider, &id, !leave))
                 }

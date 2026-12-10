@@ -64,6 +64,10 @@ that blur it. Back to the root map: [BRAIN.md](BRAIN.md).
   when `visible`. Avoid: group, card, submenu (GNOME draws some as submenus).
 - **Row** - one fully formed line in a section: label, sublabel, icon, state,
   actions, copy options, payload. Avoid: item, entry.
+- **Features** (`--ui`) - what a frontend says it can draw beyond 0.11.0's
+  panel (`panel::FEATURES`, today `rename`); absent is an older frontend. See
+  [decision 0012](decisions.md#0012-a-frontend-opts-into-what-it-can-draw).
+  Avoid: capabilities (a provider's), flags.
 - **Parity** - the rule that a user-facing feature lands on all four surfaces
   (Plasma, GNOME, Omarchy and the TUI, which is exempt from the desktops'
   layout) and that none decides anything the panel already decided, enforced
@@ -92,6 +96,14 @@ that blur it. Back to the root map: [BRAIN.md](BRAIN.md).
 - **Connections** - the section that switches Tailscale profiles; its rows are
   accounts. See [features/accounts.md](features/accounts.md). Avoid: accounts
   section, profiles menu.
+- **Rename** (a connection) - set a Tailscale profile's nickname from its
+  row, `ctl rename-account ID -- NAME`. See
+  [features/accounts.md](features/accounts.md#renaming). Avoid: relabel,
+  set nickname (the CLI's words, not the panel's).
+- **Profile lock** - `profile-<provider>.lock` in the cache directory, held
+  by `ctl` while it switches profile, sets an exit node, renames, or turns
+  the provider on or off, so those queue rather than interleave. Avoid:
+  rename lock, switch mutex.
 - **Exit node** - a node this machine routes its traffic through; the
   tailnet's own (`ownExitNodes`) or a Mullvad one. Avoid: gateway, proxy.
 - **Mullvad region** - one city of the Mullvad fleet, keyed by country and
