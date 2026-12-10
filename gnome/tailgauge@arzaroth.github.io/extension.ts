@@ -600,8 +600,18 @@ class TailGaugeIndicator extends PanelMenu.Button {
             for (const item of menuItems(section))
                 this._applyRow(item, byId);
         }
-        if (this._machines)
-            this._machines.rows = this._machines.rows.map(row => byId.get(row.id) ?? row);
+        const machines = this._machines;
+        if (!machines)
+            return;
+        machines.rows = machines.rows.map(row => byId.get(row.id) ?? row);
+        const built = machines.items.map(item => item._rowId ?? '');
+        if (!Panel.builtPrefixHolds(built, machines.rows.filter(row => this._searchMatches(row)))) {
+            for (const item of machines.items)
+                item.destroy();
+            machines.items = [];
+            this._fillMachines(built.length);
+            this._applySearch();
+        }
     }
 
     _applyRow(item: RowItem, byId: Map<string, Panel.PanelRow>): void {

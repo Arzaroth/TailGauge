@@ -177,6 +177,12 @@ export function mullvadRegionKey(peer: Payload | null | undefined): string {
     return id.startsWith(prefix) ? id.slice(prefix.length) : '';
 }
 
+/// Whether the rows built so far are still the first ones the query leaves,
+/// so the next batch carries on from where they stop.
+export function builtPrefixHolds(built: readonly string[], matching: readonly PanelRow[]): boolean {
+    return built.every((id, index) => matching[index]?.id === id);
+}
+
 /// The chosen region to the front, the rest in the order they were, capped.
 export function pushRecentMullvad(recent: string[], region: string, limit: number): string[] {
     if (region === '')
