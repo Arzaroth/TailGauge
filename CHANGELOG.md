@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.12.0]
+
 ### Added
 
 - **Rename a connection.** Every Tailscale profile in the Connections section
