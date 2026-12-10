@@ -124,11 +124,12 @@ fn connected_line(self_name: &str, self_ip: &str) -> String {
 }
 
 pub fn up(provider: &ProviderDescriptor) -> Outcome {
-    let _lock = profile_lock(provider);
-    up_holding_the_lock(provider)
+    up_holding_the_lock(provider, profile_lock(provider))
 }
 
-fn up_holding_the_lock(provider: &ProviderDescriptor) -> Outcome {
+/// A login left waiting in the browser lets go of the lock as soon as its URL
+/// is out, or `down` and every switch would wait on the user.
+fn up_holding_the_lock(provider: &ProviderDescriptor, lock: Option<File>) -> Outcome {
     let Switch::Connection { up: argv, .. } = provider.backend.switch() else {
         return rejoin(provider);
     };
@@ -143,6 +144,7 @@ fn up_holding_the_lock(provider: &ProviderDescriptor) -> Outcome {
     // login URL on, so it is scraped out of the stream the way the panels do.
     // `up` waits for the login to finish, so the page opens while it waits.
     run_opening_login(&argv, provider.backend.unattended_up_env(), |url| {
+        drop(lock);
         announce(
             "normal",
             "Authorize this device",
@@ -321,7 +323,7 @@ fn switch_network(provider: &ProviderDescriptor, network_id: &str, join: bool) -
 pub fn toggle(provider: &ProviderDescriptor) -> Outcome {
     // One lock for the read and the change: a flock is per open file, so
     // calling `up` or `down` here would wait on this very lock.
-    let _lock = profile_lock(provider);
+    let lock = profile_lock(provider);
     let core::StatusResult::Ok(status) = read(provider) else {
         return Outcome::Failed(unanswered(provider));
     };
@@ -330,7 +332,7 @@ pub fn toggle(provider: &ProviderDescriptor) -> Outcome {
     if status.running {
         down_holding_the_lock(provider)
     } else {
-        up_holding_the_lock(provider)
+        up_holding_the_lock(provider, lock)
     }
 }
 
