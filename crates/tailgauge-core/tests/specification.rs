@@ -3309,3 +3309,51 @@ fn the_bar_names_the_exit_node_in_use_as_its_row_does() {
         "off routes through nothing"
     );
 }
+
+#[test]
+fn a_name_read_after_the_status_is_kept_only_for_the_node_the_status_names() {
+    assert_eq!(
+        STATUS.exit_node_ips,
+        ["100.64.0.3"],
+        "the prefix length is not an address"
+    );
+    let full = PanelState {
+        exit_node_id: STATUS.exit_node_id.clone(),
+        exit_node_ips: STATUS.exit_node_ips.clone(),
+        ..state()
+    };
+    assert!(core::panel::exit_node_label_matches_status(&full));
+
+    // Switched to Mullvad between the status read and the exit-node list: the
+    // list's selected region is not the node the status names.
+    let switched = PanelState {
+        own_exit_nodes: STATUS
+            .exit_nodes
+            .iter()
+            .map(|node| Peer {
+                exit_node: false,
+                ..node.clone()
+            })
+            .collect(),
+        ..full.clone()
+    };
+    assert_eq!(resolve(&switched).bar.exit_node, "Paris, France");
+    assert!(!core::panel::exit_node_label_matches_status(&switched));
+
+    let routed_through_paris = PanelState {
+        exit_node_ips: vec!["100.101.1.3".into()],
+        ..switched
+    };
+    assert!(core::panel::exit_node_label_matches_status(
+        &routed_through_paris
+    ));
+
+    let unaddressed = PanelState {
+        exit_node_ips: Vec::new(),
+        ..full
+    };
+    assert!(
+        core::panel::exit_node_label_matches_status(&unaddressed),
+        "a status that gives no address cannot contradict the rows"
+    );
+}
