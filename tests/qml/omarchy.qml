@@ -120,6 +120,19 @@ Item {
                 check.equal("nothing is left waiting", service.renamingAccountId, "")
             }
 
+            // A rename that cannot start is reported, and the next one still
+            // goes out.
+            Registry.clear()
+            Registry.failStarts = true
+            service.renameAccount("aaaa", "Office")
+            Registry.failStarts = false
+            check.equal("a rename that never started lets its row go", service.renamingAccountId, "")
+            check.ok("and says so", service.lastError.length > 0)
+            service.renameAccount("bbbb", "Home")
+            var nextRename = Registry.find("bbbb -- Home")
+            check.ok("the next rename still goes out", nextRename !== null && nextRename.running)
+            if (nextRename) nextRename.answer("", "", 0)
+
             // Output that is not a panel is reported, not drawn.
             settle(panelJson)
             Registry.clear()
