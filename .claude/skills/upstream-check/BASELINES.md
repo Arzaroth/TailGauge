@@ -45,7 +45,7 @@ merged in `b188b6f` and shipped by 0.11.0.
 extensions. Ours keeps `image: None` in `announce`
 (`crates/tailgauge/src/receive.rs`). Revisit only if a user asks.
 
-### Backported on `fix/upstream-backports-2`
+### Backported in 0.12.0 (`fix/upstream-backports-2`, `fff1090`)
 
 - **A dangling symlink strands a Taildrop file** (`4574aa8b`). `claim_path`
   tested `exists()`, which follows the link, so a dangling symlink with the
@@ -58,12 +58,11 @@ extensions. Ours keeps `image: None` in `announce`
   the e2e test for a stopped NetBird met the host's real daemon through the
   instance-directory fallback. It steps aside when one listens.
 
-### In progress on their own branches
+### Ported in 0.12.0
 
-- **Rename a connection from the panel** (`3a1ab846`), on
-  `feature/rename-connection`.
+- **Rename a connection from the panel** (`3a1ab846`), merged in `5eb0e2f`.
 - **Huge tailnets** (`c872d57c`, `2f5ef897`): light polling while the panel
-  is closed and row virtualization, on `feature/light-polling`.
+  is closed and row virtualization, merged in `b9b1cad`.
 
 ### Verified, no action
 
