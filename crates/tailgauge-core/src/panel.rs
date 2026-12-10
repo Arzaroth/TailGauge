@@ -1088,6 +1088,31 @@ fn exit_node_in_use(state: &PanelState, sections: &[PanelSection]) -> String {
     }
 }
 
+/// Whether the exit node a full panel names is the one its status routes
+/// through. Mullvad's rows are read after the status, so a switch between the
+/// two reads pairs one node's name with the other's id.
+pub fn exit_node_label_matches_status(state: &PanelState) -> bool {
+    if state.exit_node_ips.is_empty() {
+        return true;
+    }
+    let regions: &[Peer] = if providers::provider_supports(state, Capability::Mullvad) {
+        &state.mullvad_regions
+    } else {
+        &[]
+    };
+    state
+        .own_exit_nodes
+        .iter()
+        .chain(regions)
+        .find(|node| node.exit_node)
+        .is_some_and(|node| {
+            node.ipv4
+                .iter()
+                .chain(&node.ipv6)
+                .any(|ip| state.exit_node_ips.contains(ip))
+        })
+}
+
 /// One traversal order for every desktop: the header, then every navigable row
 /// of every visible section, in the order they are drawn. Cursor movement is
 /// an index into this, so no frontend carries a focus state machine that

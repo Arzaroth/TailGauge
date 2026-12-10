@@ -473,7 +473,11 @@ fn remembered_exit_node(provider_id: &str, exit_node_id: &str) -> Option<String>
 /// Keeps the name a full panel gave the exit node in use, for the light ones
 /// drawn while the panel is closed. Losing the file costs one full read.
 pub fn remember_exit_node(state: &PanelState, panel: &core::panel::Panel) {
-    if state.light || state.exit_node_id.is_empty() || panel.bar.exit_node.is_empty() {
+    if state.light
+        || state.exit_node_id.is_empty()
+        || panel.bar.exit_node.is_empty()
+        || !core::panel::exit_node_label_matches_status(state)
+    {
         return;
     }
     let Some(provider) = providers::active_provider(state) else {
@@ -618,6 +622,7 @@ fn connect(
         state.peers = status.peers.clone();
         state.own_exit_nodes = status.exit_nodes.clone();
         state.exit_node_id = status.exit_node_id.clone();
+        state.exit_node_ips = status.exit_node_ips.clone();
         state.networks = status.networks.clone();
     }
     Some(active)

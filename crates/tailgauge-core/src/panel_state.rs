@@ -118,6 +118,9 @@ pub struct PanelState {
     /// The exit node the provider routes through, by the id its status names.
     #[serde(rename = "exitNodeId")]
     pub exit_node_id: String,
+    /// The addresses that exit node answers on, by the same status.
+    #[serde(rename = "exitNodeIps")]
+    pub exit_node_ips: Vec<String>,
     /// What the last full panel called that exit node, for a light one that
     /// has no rows to read it from.
     #[serde(rename = "exitNodeLabel")]

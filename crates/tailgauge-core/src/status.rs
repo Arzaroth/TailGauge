@@ -46,6 +46,9 @@ pub struct StatusOk {
     /// in `peers`. Empty without one.
     #[serde(rename = "exitNodeId", skip_serializing_if = "String::is_empty")]
     pub exit_node_id: String,
+    /// The addresses that exit node answers on, as its status names them.
+    #[serde(rename = "exitNodeIps", skip_serializing_if = "Vec::is_empty")]
+    pub exit_node_ips: Vec<String>,
     /// The networks joined, for a provider whose status names them
     /// (ZeroTier). Empty for the rest, which list theirs on their own.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -152,6 +155,13 @@ pub fn parse_status(raw: &str) -> StatusResult {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_string(),
+        exit_node_ips: peer::strings(
+            data.get("ExitNodeStatus").unwrap_or(&Value::Null),
+            "TailscaleIPs",
+        )
+        .iter()
+        .map(|ip| ip.split('/').next().unwrap_or_default().to_string())
+        .collect(),
         networks: Vec::new(),
     }))
 }
