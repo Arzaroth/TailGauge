@@ -11,9 +11,16 @@ QtObject {
     property bool running: false
     property var stdout: null
     property var stderr: null
+    signal started()
     signal exited(int exitCode, int signalCode)
 
-    onRunningChanged: if (running) Registry.started(proc)
+    // A start that fails flips `running` back with neither `started` nor
+    // `exited`, as Quickshell does.
+    onRunningChanged: if (running) {
+        Registry.started(proc)
+        if (Registry.failStarts) running = false
+        else started()
+    }
 
     /// What the harness calls to answer a command that was started.
     function answer(out, err, code) {

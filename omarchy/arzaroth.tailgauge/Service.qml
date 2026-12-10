@@ -250,6 +250,13 @@ Item {
     _renameProc.running = true
   }
 
+  function _renameFailedToStart() {
+    renamingAccountId = ""
+    actionStatus = ""
+    lastError = "Could not run tailgauge to rename the connection"
+    _renameEnded()
+  }
+
   function _renameEnded() {
     var ended = _renameProc
     _renameProc = null
@@ -350,7 +357,18 @@ Item {
 
   Action { id: actionProc }
   Action { id: switchProc; clears: "account" }
-  Component { id: renameAction; Action { clears: "rename" } }
+  // Quickshell reports a command that failed to start by `running` alone,
+  // never `started` nor `exited`, and the queue waits on an exit.
+  Component {
+    id: renameAction
+    Action {
+      id: rename
+      clears: "rename"
+      property bool began: false
+      onStarted: began = true
+      onRunningChanged: if (!running && !began && root._renameProc === rename) root._renameFailedToStart()
+    }
+  }
   Action { id: exitNodeProc; clears: "exitNode" }
   Action { id: selectNetworkProc; clears: "network" }
   Action { id: operatorProc }

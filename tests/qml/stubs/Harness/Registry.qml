@@ -20,6 +20,8 @@ QtObject {
 
     property var detachedCommands: []
 
+    property bool failStarts: false
+
     function detached(argv) { detachedCommands.push(argv.join(" ")) }
 
     function clear() { running = []; detachedCommands = [] }
