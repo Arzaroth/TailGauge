@@ -93,7 +93,7 @@ impl Machine {
                          echo '\thttps://login.tailscale.com/a/e2e' >&2\n\
                          : > \"$HOME/waiting\"\n\
                          i=0\n\
-                         while [ ! -e \"$HOME/opened\" ] && [ $i -lt 50 ]; do /bin/sleep 0.1; i=$((i+1)); done\n\
+                         while [ ! -e \"$HOME/opened\" ] && [ ! -e \"$HOME/release\" ] && [ $i -lt 300 ]; do /bin/sleep 0.1; i=$((i+1)); done\n\
                          [ -e \"$HOME/opened\" ] && : > \"$HOME/opened-while-waiting\" ;;\n\
                      down) : > \"$HOME/down\" ;;\n\
                      status) /bin/cat '{f}/status.json' ;;\n\
@@ -1283,5 +1283,10 @@ fn a_login_left_waiting_does_not_hold_the_switch() {
         "down waited {:?} on a login nobody finished",
         started.elapsed()
     );
+    assert!(
+        up.try_wait().expect("up is still there").is_none(),
+        "the login had already given up, so down proves nothing"
+    );
+    std::fs::write(machine.home.join("release"), "").expect("the login is let go");
     let _ = up.wait();
 }
