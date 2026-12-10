@@ -417,11 +417,10 @@ pub fn switch_account(provider: &ProviderDescriptor, account_id: &str) -> Outcom
 /// Name a profile. The provider names only the selected one, so another is
 /// switched to, named, and switched away from again.
 pub fn rename_account(provider: &ProviderDescriptor, account_id: &str, name: &str) -> Outcome {
-    let name = name.trim();
     if account_id.is_empty() {
         return Outcome::Failed("no profile to rename".into());
     }
-    if name.is_empty() {
+    if name.trim().is_empty() {
         return Outcome::Failed(format!("{account_id} needs a name that is not blank"));
     }
     if name.chars().any(char::is_control) {
@@ -429,6 +428,7 @@ pub fn rename_account(provider: &ProviderDescriptor, account_id: &str, name: &st
             "{account_id} needs a name on one line, without control characters"
         ));
     }
+    let name = name.trim();
     let Some(set) = provider.backend.rename_account(name) else {
         return Outcome::Failed(format!("{} has no profiles to rename", provider.label));
     };
