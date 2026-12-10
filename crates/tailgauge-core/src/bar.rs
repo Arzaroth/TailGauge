@@ -21,6 +21,10 @@ pub struct BarState {
     /// How many providers are up, once there is more than one.
     pub badge: String,
     pub tooltip: Vec<String>,
+    /// The label of the exit node the shown provider routes through, empty
+    /// when it uses none.
+    #[serde(rename = "exitNode")]
+    pub exit_node: String,
 }
 
 pub fn summarize_provider(provider_id: &str, status: &StatusResult) -> ProviderSummary {
@@ -217,6 +221,7 @@ pub fn bar_state(state: &PanelState) -> BarState {
             String::new()
         },
         tooltip: bar_tooltip(state),
+        exit_node: String::new(),
     }
 }
 

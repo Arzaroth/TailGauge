@@ -550,6 +550,7 @@ fn run_panel(ui: &str) -> Result<()> {
         serde_json::from_str(ui).with_context(|| format!("--ui is not a JSON object: {ui}"))?;
     let state = gather::panel_state(&ui);
     let panel = tailgauge_core::panel::panel_spec(&state, &gather::resolve_options(&ui));
+    gather::remember_exit_node(&state, &panel);
     println!("{}", serde_json::to_string(&panel)?);
     Ok(())
 }

@@ -190,7 +190,9 @@ It owns **which sections exist, in what order, when each is visible, which rows 
 
 Strings arrive finished. There is no translator: the panel is English, written once, and each desktop keeps only the words its own settings dialog needs.
 
-A frontend does three things the binary cannot. It draws. It filters the machine and region lists as you type, because a keystroke cannot wait on a process - which is why a row carries a pre-lowercased `searchKey` and the frontend does nothing but test the substring. And it holds the state only it knows, which it hands back on every call: which provider is being shown, what it is optimistically showing after a click, and what it has in flight.
+A frontend does three things the binary cannot. It draws. It filters the machine and region lists as you type, because a keystroke cannot wait on a process - which is why a row carries a pre-lowercased `searchKey` and the frontend does nothing but test the substring. And it holds the state only it knows, which it hands back on every call: which provider is being shown, what it is optimistically showing after a click, what it has in flight, and whether its panel is closed.
+
+A closed panel is polled light: `"closed": true` reads Tailscale with `status --json --peers=false` and skips the exit-node list and the accounts, which is all the bar icon and its tooltip need. On a tailnet of thousands of machines that is a few kilobytes a poll instead of megabytes. Opening the panel asks for the whole of it at once, and no desktop draws a light answer on an open panel. A frontend that never sends `closed` gets the whole panel, as before.
 
 This is enforced, not remembered. The parity tests in `crates/tailgauge-core/tests/parity.rs` fail the build if a user-visible string is written in two frontends, if any of them re-derives section visibility or the exit-node and copy-option lists, if one builds its own search haystack, or if one names a provider's binary in an argv. They are the rules that outlived the shared model they were written to guard.
 

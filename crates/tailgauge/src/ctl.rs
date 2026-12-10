@@ -63,7 +63,8 @@ fn announce(urgency: &str, summary: &str, body: &str) {
 
 /// The provider's own status, through whichever parser it needs.
 fn read(provider: &ProviderDescriptor) -> core::StatusResult {
-    let raw = crate::gather::status_output(provider).unwrap_or_default();
+    let raw = crate::gather::status_output(provider, tailgauge_core::providers::Detail::Full)
+        .unwrap_or_default();
     provider.backend.parse_status(&raw)
 }
 

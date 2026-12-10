@@ -78,6 +78,7 @@ export interface BarState {
     providerId: string;
     badge: string;
     tooltip: string[];
+    exitNode: string;
 }
 
 export interface NavEntry {
@@ -89,6 +90,7 @@ export interface NavEntry {
 }
 
 export interface Panel {
+    light: boolean;
     bar: BarState;
     header: PanelHeader;
     status: {text: string; tone: string};
@@ -132,6 +134,7 @@ export interface Ui {
     recentRegions?: string[];
     mullvadPickerOpen?: boolean;
     expandedPeerId?: string;
+    closed?: boolean;
 }
 
 /// An empty panel, for the moment before the first answer arrives.
@@ -143,7 +146,8 @@ export const SECTION_IDS = [
 
 export function emptyPanel(): Panel {
     return {
-        bar: {connected: false, warning: false, crossed: true, providerId: '', badge: '', tooltip: []},
+        light: false,
+        bar: {connected: false, warning: false, crossed: true, providerId: '', badge: '', tooltip: [], exitNode: ''},
         header: {
             id: 'header', title: 'TailGauge', providerId: '', icon: '', glyph: '',
             meta: '', action: 'toggle', toggleVisible: false, toggleEnabled: false,
@@ -171,6 +175,12 @@ export function mullvadRegionKey(peer: Payload | null | undefined): string {
     const id = String(peer?.id ?? '');
     const prefix = 'mullvad-region:';
     return id.startsWith(prefix) ? id.slice(prefix.length) : '';
+}
+
+/// Whether the rows built so far are still the first ones the query leaves,
+/// so the next batch carries on from where they stop.
+export function builtPrefixHolds(built: readonly string[], matching: readonly PanelRow[]): boolean {
+    return built.every((id, index) => matching[index]?.id === id);
 }
 
 /// The chosen region to the front, the rest in the order they were, capped.

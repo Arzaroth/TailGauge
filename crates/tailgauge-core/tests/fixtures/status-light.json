@@ -1,0 +1,35 @@
+{
+  "BackendState": "Running",
+  "AuthURL": "",
+  "TailscaleIPs": [
+    "100.64.0.1",
+    "fd7a:115c:a1e0::1"
+  ],
+  "Self": {
+    "HostName": "workstation",
+    "DNSName": "workstation.example.ts.net.",
+    "UserID": 1001,
+    "TailscaleIPs": [
+      "100.64.0.1",
+      "fd7a:115c:a1e0::1"
+    ],
+    "CapMap": {
+      "https://tailscale.com/cap/file-sharing": []
+    }
+  },
+  "User": {
+    "1001": {
+      "ID": 1001,
+      "LoginName": "alice@example.com",
+      "DisplayName": "Alice"
+    }
+  },
+  "ExitNodeStatus": {
+    "ID": "nRouterCNTRL",
+    "Online": true,
+    "TailscaleIPs": [
+      "100.64.0.3/32"
+    ]
+  },
+  "Peer": null
+}

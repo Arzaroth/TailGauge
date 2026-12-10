@@ -1,6 +1,6 @@
 #!/bin/bash
 # Loads each QML frontend's service in a plain QML runtime and drives it with a
-# recorded panel.
+# recorded panel, and draws the Plasma popup offscreen against one.
 #
 # The desktops these files are written for are not installed here, so their
 # imports are stubbed: a Process that answers by command line rather than

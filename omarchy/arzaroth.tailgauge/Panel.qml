@@ -352,6 +352,32 @@ Panel {
     rowItems = items
   }
 
+  // The views that build only the rows on screen, each asked to bring the
+  // cursor's row into its own view before the panel scrolls to it.
+  property var rowLists: []
+
+  function registerList(view, claim) {
+    var lists = rowLists.filter(function (other) { return other !== view })
+    if (claim) lists.push(view)
+    rowLists = lists
+  }
+
+  function listStart(section) {
+    if (!section) return 0
+    var rows = section.rows
+    for (var i = 0; i < rows.length; i++)
+      if (rows[i].searchScope === "machines" && rows[i].searchKey !== "") return i
+    return rows.length
+  }
+
+  function listRows(section, start) {
+    var out = []
+    if (!section) return out
+    for (var i = start; i < section.rows.length; i++)
+      if (searchMatches(section.rows[i])) out.push(i)
+    return out
+  }
+
   function openCopyMenuFor(id) {
     var item = rowItems[id]
     if (item && item.openCopyMenu) item.openCopyMenu()
@@ -368,7 +394,14 @@ Panel {
     cursorIndex = navIndexOf(id)
   }
 
-  function scrollCursorIntoView() {
+  function scrollCursorIntoView(revealed) {
+    if (!revealed) {
+      for (var l = 0; l < rowLists.length; l++) {
+        if (!rowLists[l].reveal(cursorRowId)) continue
+        Qt.callLater(function () { root.scrollCursorIntoView(true) })
+        return
+      }
+    }
     var item = rowItems[cursorRowId]
     if (!panelFlick || !item) return
     Qt.callLater(function () {
@@ -688,6 +721,10 @@ Panel {
               required property int index
               readonly property var modelData: root.panel.sections[sectionView.index]
               readonly property bool isChips: !!modelData && modelData.id === "providers"
+              readonly property int listStart: root.listStart(modelData)
+              // Indices of the listed rows the query leaves, so the view's
+              // count only moves when that set does.
+              readonly property var listRows: root.listRows(modelData, listStart)
 
               width: column.width
               visible: !!modelData && modelData.visible
@@ -760,148 +797,66 @@ Panel {
 
               Repeater {
                 model: sectionView.modelData && !sectionView.isChips
-                  ? sectionView.modelData.rows.length : 0
+                  ? sectionView.listStart : 0
 
-                Column {
-                  id: rowGroup
+                RowGroup {
                   required property int index
-                  // A shrinking list can evaluate this before the delegate goes,
-                  // so every reader below tolerates null.
-                  readonly property var modelData: sectionView.modelData
-                    ? (sectionView.modelData.rows[rowGroup.index] || null) : null
-
-                  readonly property bool isPicker: !!modelData && modelData.kind === "mullvadPicker"
-                  readonly property bool isEmpty: !!modelData && modelData.kind === "empty"
-                  readonly property bool isSearch: !!modelData && modelData.kind === "machineSearch"
-                  readonly property bool isRenaming: !!modelData && root.renamingRowId !== ""
-                    && String(modelData.id) === root.renamingRowId
-
-                  // The row a query excludes goes with its wrapper, or the list
-                  // keeps the gap where it stood.
-                  visible: root.rowVisible(rowGroup.modelData)
                   width: sectionView.width
-                  spacing: Style.space(6)
+                  // A shrinking list can evaluate this before the delegate
+                  // goes, so every reader tolerates null.
+                  modelData: sectionView.modelData
+                    ? (sectionView.modelData.rows[index] || null) : null
+                }
+              }
 
-                  Text {
-                    textFormat: Text.PlainText
-                    visible: rowGroup.isEmpty
-                    width: parent.width
-                    text: rowGroup.modelData ? rowGroup.modelData.label : ""
-                    color: root.dim
-                    font.family: root.fontFamily
-                    font.pixelSize: Style.font.bodySmall
-                    horizontalAlignment: Text.AlignHCenter
+              // The machines, in a view that only builds the rows it shows: a
+              // tailnet of thousands was thousands of rows.
+              ListView {
+                id: rowList
+                visible: count > 0
+                width: sectionView.width
+                height: Math.min(contentHeight, Style.space(300))
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                spacing: Style.space(6)
+                // Grown and shrunk at its end rather than replaced: a new
+                // count as a model resets the view to its top.
+                model: ListModel { id: rowSlots }
+                readonly property int wanted: sectionView.isChips ? 0 : sectionView.listRows.length
+                onWantedChanged: fitSlots()
+
+                function fitSlots() {
+                  if (rowSlots.count > wanted) {
+                    rowSlots.remove(wanted, rowSlots.count - wanted)
+                    returnToBounds()
                   }
+                  var added = []
+                  for (var i = rowSlots.count; i < wanted; i++) added.push({slot: i})
+                  if (added.length > 0) rowSlots.append(added)
+                }
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-                  TextField {
-                    id: machineSearch
-                    visible: rowGroup.isSearch
-                    width: parent.width
-                    foreground: root.foreground
-                    placeholderText: rowGroup.modelData ? rowGroup.modelData.searchPlaceholder : ""
-                    text: root.machineQuery
-                    onTextChanged: root.machineQuery = text
-                    onActiveFocusChanged: if (activeFocus) root.machineSearchActive = true
-                    // A tailnet change rebuilds every row, this field included.
-                    // Whoever was typing into it has to get it back, or the
-                    // next keystroke reaches the panel as a shortcut.
-                    Component.onCompleted: if (visible && root.machineSearchActive)
-                      Qt.callLater(function () { machineSearch.forceActiveFocus() })
-                    Keys.onPressed: function (event) {
-                      if (event.key === Qt.Key_Escape) {
-                        if (text !== "") text = ""
-                        else {
-                          root.machineSearchActive = false
-                          keyCatcher.forceActiveFocus()
-                        }
-                        event.accepted = true
-                      } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
-                        root.moveCursor(event.key === Qt.Key_Down ? 1 : -1)
-                        event.accepted = true
-                      } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        root.activateCursor()
-                        event.accepted = true
-                      }
-                    }
+                function reveal(id) {
+                  var rows = sectionView.modelData ? sectionView.modelData.rows : []
+                  for (var i = 0; i < sectionView.listRows.length; i++) {
+                    if (rows[sectionView.listRows[i]].id !== id) continue
+                    positionViewAtIndex(i, ListView.Contain)
+                    return true
                   }
+                  return false
+                }
+                Component.onCompleted: {
+                  fitSlots()
+                  root.registerList(rowList, true)
+                }
+                Component.onDestruction: root.registerList(rowList, false)
 
-                  RowView {
-                    visible: !rowGroup.isEmpty && !rowGroup.isSearch && !rowGroup.isRenaming
-                    width: parent.width
-                    row: rowGroup.modelData
-                  }
-
-                  TextField {
-                    id: renameField
-                    visible: rowGroup.isRenaming
-                    width: parent.width
-                    foreground: root.foreground
-                    text: rowGroup.isRenaming ? root.renameDraft : ""
-                    onTextChanged: if (rowGroup.isRenaming) root.renameDraft = text
-                    onVisibleChanged: if (visible) Qt.callLater(function () {
-                      renameField.forceActiveFocus()
-                      if (root.renameFresh) renameField.selectAll()
-                      root.renameFresh = false
-                    })
-                    Component.onCompleted: if (visible)
-                      Qt.callLater(function () { renameField.forceActiveFocus() })
-                    Keys.onPressed: function (event) {
-                      if (event.key === Qt.Key_Escape) {
-                        root.cancelRename()
-                        event.accepted = true
-                      } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        root.finishRename()
-                        event.accepted = true
-                      }
-                    }
-                  }
-
-                  TextField {
-                    id: mullvadSearch
-                    visible: rowGroup.isPicker && rowGroup.modelData.expanded
-                    width: parent.width - Style.space(16)
-                    x: Style.space(16)
-                    foreground: root.foreground
-                    placeholderText: rowGroup.modelData ? rowGroup.modelData.searchPlaceholder : ""
-                    text: root.mullvadQuery
-                    onTextChanged: root.mullvadQuery = text
-                    onVisibleChanged: if (visible) Qt.callLater(function () { mullvadSearch.forceActiveFocus() })
-                    // The picker being on screen at all means it was just
-                    // opened, so a rebuilt field belongs back under the cursor.
-                    Component.onCompleted: if (visible)
-                      Qt.callLater(function () { mullvadSearch.forceActiveFocus() })
-                    Keys.onPressed: function (event) {
-                      if (event.key === Qt.Key_Escape) {
-                        root.mullvadPickerOpen = false
-                        keyCatcher.forceActiveFocus()
-                        event.accepted = true
-                      } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
-                        root.moveCursor(event.key === Qt.Key_Down ? 1 : -1)
-                        event.accepted = true
-                      } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        root.activateCursor()
-                        event.accepted = true
-                      }
-                    }
-                  }
-
-                  // One level of nesting is all the model ever emits, so the
-                  // children render through the same view without the component
-                  // having to recurse.
-                  Repeater {
-                    model: rowGroup.modelData && rowGroup.modelData.expanded
-                      ? rowGroup.modelData.children.length : 0
-
-                    RowView {
-                      id: childView
-                      required property int index
-                      visible: root.rowVisible(childView.row)
-                      width: rowGroup.width - Style.space(16)
-                      x: Style.space(16)
-                      row: rowGroup.modelData
-                        ? (rowGroup.modelData.children[childView.index] || null) : null
-                    }
-                  }
+                delegate: RowGroup {
+                  required property int index
+                  width: rowList.width
+                  modelData: sectionView.modelData
+                    ? (sectionView.modelData.rows[sectionView.listRows[index]] || null) : null
                 }
               }
             }
@@ -923,6 +878,147 @@ Panel {
   }
 
   // ---- rows -----------------------------------------------------------------
+
+  // One resolved row and, when it is expanded, its children. Everything it
+  // shows comes off `modelData`; this component only picks the widgets.
+  component RowGroup: Column {
+    id: rowGroup
+    property var modelData: null
+
+    readonly property bool isPicker: !!modelData && modelData.kind === "mullvadPicker"
+    readonly property bool isEmpty: !!modelData && modelData.kind === "empty"
+    readonly property bool isSearch: !!modelData && modelData.kind === "machineSearch"
+    readonly property bool isRenaming: !!modelData && root.renamingRowId !== ""
+      && String(modelData.id) === root.renamingRowId
+
+    // The row a query excludes goes with its wrapper, or the list
+    // keeps the gap where it stood.
+    visible: root.rowVisible(rowGroup.modelData)
+    spacing: Style.space(6)
+
+    Text {
+      textFormat: Text.PlainText
+      visible: rowGroup.isEmpty
+      width: parent.width
+      text: rowGroup.modelData ? rowGroup.modelData.label : ""
+      color: root.dim
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.bodySmall
+      horizontalAlignment: Text.AlignHCenter
+    }
+
+    TextField {
+      id: machineSearch
+      visible: rowGroup.isSearch
+      width: parent.width
+      foreground: root.foreground
+      placeholderText: rowGroup.modelData ? rowGroup.modelData.searchPlaceholder : ""
+      text: root.machineQuery
+      onTextChanged: root.machineQuery = text
+      onActiveFocusChanged: if (activeFocus) root.machineSearchActive = true
+      // A tailnet change rebuilds every row, this field included.
+      // Whoever was typing into it has to get it back, or the
+      // next keystroke reaches the panel as a shortcut.
+      Component.onCompleted: if (visible && root.machineSearchActive)
+        Qt.callLater(function () { machineSearch.forceActiveFocus() })
+      Keys.onPressed: function (event) {
+        if (event.key === Qt.Key_Escape) {
+          if (text !== "") text = ""
+          else {
+            root.machineSearchActive = false
+            keyCatcher.forceActiveFocus()
+          }
+          event.accepted = true
+        } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
+          root.moveCursor(event.key === Qt.Key_Down ? 1 : -1)
+          event.accepted = true
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+          root.activateCursor()
+          event.accepted = true
+        }
+      }
+    }
+
+    RowView {
+      visible: !rowGroup.isEmpty && !rowGroup.isSearch && !rowGroup.isRenaming
+      width: parent.width
+      row: rowGroup.modelData
+    }
+
+    TextField {
+      id: renameField
+      visible: rowGroup.isRenaming
+      width: parent.width
+      foreground: root.foreground
+      text: rowGroup.isRenaming ? root.renameDraft : ""
+      onTextChanged: if (rowGroup.isRenaming) root.renameDraft = text
+      onVisibleChanged: if (visible) Qt.callLater(function () { renameField.takeFocus() })
+      Component.onCompleted: if (visible)
+        Qt.callLater(function () { renameField.takeFocus() })
+
+      function takeFocus() {
+        forceActiveFocus()
+        if (root.renameFresh) selectAll()
+        root.renameFresh = false
+      }
+      Keys.onPressed: function (event) {
+        if (event.key === Qt.Key_Escape) {
+          root.cancelRename()
+          event.accepted = true
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+          root.finishRename()
+          event.accepted = true
+        }
+      }
+    }
+
+    TextField {
+      id: mullvadSearch
+      visible: rowGroup.isPicker && rowGroup.modelData.expanded
+      width: parent.width - Style.space(16)
+      x: Style.space(16)
+      foreground: root.foreground
+      placeholderText: rowGroup.modelData ? rowGroup.modelData.searchPlaceholder : ""
+      text: root.mullvadQuery
+      onTextChanged: root.mullvadQuery = text
+      onVisibleChanged: if (visible) Qt.callLater(function () { mullvadSearch.forceActiveFocus() })
+      // The picker being on screen at all means it was just
+      // opened, so a rebuilt field belongs back under the cursor.
+      Component.onCompleted: if (visible)
+        Qt.callLater(function () { mullvadSearch.forceActiveFocus() })
+      Keys.onPressed: function (event) {
+        if (event.key === Qt.Key_Escape) {
+          root.mullvadPickerOpen = false
+          keyCatcher.forceActiveFocus()
+          event.accepted = true
+        } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
+          root.moveCursor(event.key === Qt.Key_Down ? 1 : -1)
+          event.accepted = true
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+          root.activateCursor()
+          event.accepted = true
+        }
+      }
+    }
+
+    // One level of nesting is all the model ever emits, so the
+    // children render through the same view without the component
+    // having to recurse.
+    Repeater {
+      model: rowGroup.modelData && rowGroup.modelData.expanded
+        ? rowGroup.modelData.children.length : 0
+
+      RowView {
+        id: childView
+        required property int index
+        visible: root.rowVisible(childView.row)
+        width: rowGroup.width - Style.space(16)
+        x: Style.space(16)
+        row: rowGroup.modelData
+          ? (rowGroup.modelData.children[childView.index] || null) : null
+      }
+    }
+  }
 
   // One resolved row, whatever its kind. Everything it shows comes off `row`;
   // this component only picks the widgets.

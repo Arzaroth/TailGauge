@@ -58,6 +58,7 @@ a `&'static dyn Backend` with one implementation per provider in
 | Ask | Tailscale argv | NetBird argv | ZeroTier argv |
 | --- | --- | --- | --- |
 | status | `tailscale status --json` | `netbird status --json` | `zerotier-cli -j info`, `-j listnetworks`, `-j peers` |
+| light status | `tailscale status --json --peers=false` | - (the full one) | `-j info`, `-j listnetworks` (no `peers`) |
 | on / off | `tailscale up` / `down` | `netbird up` / `down` | none: every network left and joined again |
 | exit-node list | `tailscale exit-node list` | - | - |
 | set exit node | `tailscale set --exit-node=<target>` (empty clears) | - | - |
@@ -174,7 +175,10 @@ them ([testing.md](testing.md)). A new CLI shape starts as a new capture here.
 1. `probe()`: one `ProviderState` per registry row (`proc::has(cli)`).
 2. `statuses()`: **every installed provider** is asked for status at once, one
    thread each, so the bar can say what all of them are doing:
-   `status_output` runs the backend's `read_status` through `run_bounded`,
+   `status_output` runs the backend's `read_status(run, detail)` through `run_bounded`,
+   with `Detail::Light` when `ui.closed` (the backend's `light_status()` argv,
+   or its full one where the CLI has no cheaper form) and `Detail::Full`
+   otherwise,
    which kills a read still running after `READ_LIMIT` (5 s) and reads it as
    failed (`a_read_that_hangs_is_cut_off_and_reads_as_failed`), and
    `backend.parse_status` reads the answer.
@@ -185,7 +189,7 @@ them ([testing.md](testing.md)). A new CLI shape starts as a new capture here.
    (`a_cli_that_refuses_this_user_asks_for_it_whether_or_not_there_are_accounts`).
    `state.active = ui.active.unwrap_or(running)` is the optimistic toggle
    (`the_optimistic_toggle_is_absent_rather_than_false`).
-4. `extras()`, only when running or the provider has accounts: exit-node list,
+4. `extras()`, only on a full read, and only when running or the provider has accounts: exit-node list,
    accounts and networks in parallel threads, each skipped when the capability
    or argv is absent; networks go through `backend.parse_networks`.
    `fmt::is_profiles_access_denied(stderr)` on the accounts call becomes
@@ -193,6 +197,11 @@ them ([testing.md](testing.md)). A new CLI shape starts as a new capture here.
    networks call: its status named them. Whenever it answered, on or off,
    they are remembered (`networks::observe`) and the ones left are added back
    as rows (`with_left_networks`).
+   A light read sets `state.light` and carries the exit node in use as
+   `exit_node_id`; its name comes from `exit-node.json` in the cache
+   directory, written by `remember_exit_node` after every full panel. An id
+   with no remembered name makes the read full once, so the tooltip never
+   loses the name (`a_closed_panel_reads_in_full_an_exit_node_it_has_no_name_for`).
 5. `update_info()` reads the cached update check only; the panel never waits on
    GitHub (`the_panel_never_waits_on_github`).
 
@@ -259,7 +268,7 @@ slicer beside core's).
 - `crates/tailgauge-core/src/status.rs` (`parse_status`, `peer_from_status`, `FILE_SHARING_CAP`, `StatusUnavailable::access_denied`), `peer.rs` (`Peer`, `collate`, `non_zero_time`, `is_mullvad_host`)
 - `crates/tailgauge-core/src/netbird.rs` (`parse_netbird_status`, `parse_netbird_networks`), `network.rs` (`Network`, `network_label`, `network_subtitle`, `with_left_networks`), `zerotier.rs` (`envelope`, `is_access_denied`, `parse_zerotier_status`, `parse_zerotier_networks`), `exit_nodes.rs` (`parse_exit_node_list`), `accounts.rs` (`parse_accounts`, `first_of`), `bar.rs` (`summarize_provider`), `panel_state.rs` (`PanelState`, `ProviderState`)
 - `crates/tailgauge-core/tests/fixtures/`, `crates/tailgauge-core/tests/specification.rs`, `crates/tailgauge/tests/e2e.rs`, `tests/zerotier/record.sh`
-- `crates/tailgauge/src/gather.rs` (`Ui`, `READ_LIMIT`, `run_bounded`, `probe`, `status_output`, `statuses`, `extras`, `connect`, `panel_state`), `crates/tailgauge/src/networks.rs`
+- `crates/tailgauge/src/gather.rs` (`Ui`, `READ_LIMIT`, `run_bounded`, `probe`, `status_output`, `statuses`, `extras`, `connect`, `panel_state`, `remember_exit_node`), `crates/tailgauge-core/src/providers/mod.rs` (`Detail`, `light_status`, `read_status`), `crates/tailgauge/src/networks.rs`
 - `crates/tailgauge-core/src/panel.rs` (`panel_status`, `connections_section`), `bar.rs` (`bar_tooltip`)
 - `crates/tailgauge/src/ctl.rs` (`read`, `authorize`), `crates/tailgauge/src/watch.rs` (`Outcome`, `run`, `has_events`, `watch_events`, `poll`, `fingerprint`, `fingerprint_of_status`, `a_netbird_that_connects_moves_its_fingerprint`), `crates/tailgauge/src/tailscale.rs` (`current_exit_node`, `first_active_host`)
 - `gnome/tailgauge@arzaroth.github.io/provider.ts` (`_watch`, `WATCH_TIMEOUT_SEC`)

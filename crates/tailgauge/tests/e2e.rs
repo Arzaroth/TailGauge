@@ -74,6 +74,28 @@ impl Machine {
                      *) exit 1 ;;\nesac\n",
                     f = fixtures().display()
                 ),
+                // Notes every call it answers in `calls`, one argv a line,
+                // and leaves its peers out when asked to.
+                "tailscale-counting" => format!(
+                    "#!/bin/sh\necho \"$*\" >> \"$HOME/calls\"\ncase \"$*\" in\n\
+                     'status --json --peers=false') /bin/cat '{f}/status-light.json' ;;\n\
+                     'status --json') /bin/cat '{f}/status.json' ;;\n\
+                     'exit-node list') /bin/cat '{f}/exit-nodes.txt' ;;\n\
+                     'switch --list --json') /bin/cat '{f}/accounts.json' ;;\n\
+                     *) exit 1 ;;\nesac\n",
+                    f = fixtures().display()
+                ),
+                // The counting fake with its exit node selected but gone from
+                // the tailnet, so no row names it.
+                "tailscale-exit-offline" => format!(
+                    "#!/bin/sh\necho \"$*\" >> \"$HOME/calls\"\ncase \"$*\" in\n\
+                     'status --json --peers=false') /bin/cat '{f}/status-light.json' ;;\n\
+                     'status --json') /bin/sed 's/\"ExitNodeOption\": true, \"ExitNode\": true/\"Online\": false/' '{f}/status.json' ;;\n\
+                     'exit-node list') ;;\n\
+                     'switch --list --json') /bin/cat '{f}/accounts.json' ;;\n\
+                     *) exit 1 ;;\nesac\n",
+                    f = fixtures().display()
+                ),
                 // A daemon that is installed but answering nothing, which is
                 // what a stopped service looks like.
                 "tailscale-down" => "#!/bin/sh\nexit 1\n".to_string(),
@@ -167,7 +189,9 @@ impl Machine {
                 "tailscale-down"
                 | "tailscale-login"
                 | "tailscale-switching"
-                | "tailscale-profiles" => "tailscale",
+                | "tailscale-profiles"
+                | "tailscale-counting"
+                | "tailscale-exit-offline" => "tailscale",
                 "netbird-switching" | "netbird-login" => "netbird",
                 "zerotier" | "zerotier-denied" => "zerotier-cli",
                 other => other,
@@ -1077,6 +1101,14 @@ impl Machine {
             .map(|s| s.trim().to_string())
             .unwrap_or_else(|_| "aaaa".into())
     }
+
+    /// What the fake CLIs were asked since the last call, oldest first.
+    fn calls(&self) -> Vec<String> {
+        let path = self.home.join("calls");
+        let calls = std::fs::read_to_string(&path).unwrap_or_default();
+        let _ = std::fs::remove_file(&path);
+        calls.lines().map(str::to_string).collect()
+    }
 }
 
 #[test]
@@ -1105,6 +1137,101 @@ fn renaming_another_connection_switches_to_it_names_it_and_comes_back() {
         Some("set --nickname=Office"),
         "the selected profile is named where it stands"
     );
+}
+
+#[test]
+fn a_closed_panel_reads_only_what_the_bar_draws() {
+    let machine = Machine::with(&["tailscale-counting"]);
+
+    // Absent is open: a frontend that never says gets the whole panel.
+    let full = machine.panel("{}");
+    let mut asked = machine.calls();
+    asked.sort();
+    assert_eq!(
+        asked,
+        ["exit-node list", "status --json", "switch --list --json"],
+        "the whole panel reads everything"
+    );
+    assert_eq!(full["light"], false);
+    assert!(
+        !section(&full, "machines")["rows"]
+            .as_array()
+            .expect("rows")
+            .is_empty()
+    );
+    assert_eq!(full["bar"]["exitNode"], "router");
+
+    let light = machine.panel(r#"{"closed":true}"#);
+    assert_eq!(
+        machine.calls(),
+        ["status --json --peers=false"],
+        "a closed panel asks for no peers, no exit-node list and no accounts"
+    );
+    assert_eq!(light["light"], true);
+    assert_eq!(
+        light["bar"], full["bar"],
+        "the bar describes the machine either way"
+    );
+    assert_eq!(light["header"], full["header"]);
+    assert!(
+        section(&light, "machines")["rows"]
+            .as_array()
+            .expect("rows")
+            .is_empty()
+    );
+
+    let open = machine.panel(r#"{"closed":false}"#);
+    assert_eq!(open["light"], false);
+    assert_eq!(machine.calls().len(), 3, "open is the whole panel too");
+}
+
+#[test]
+fn a_closed_panel_reads_in_full_an_exit_node_it_has_no_name_for() {
+    let machine = Machine::with(&["tailscale-counting"]);
+    let panel = machine.panel(r#"{"closed":true}"#);
+    let asked = machine.calls();
+    assert_eq!(asked[0], "status --json --peers=false");
+    assert!(
+        asked.iter().any(|call| call == "status --json"),
+        "no full panel has named the exit node yet: {asked:?}"
+    );
+    assert_eq!(panel["light"], false);
+    assert_eq!(panel["bar"]["exitNode"], "router");
+
+    machine.panel(r#"{"closed":true}"#);
+    assert_eq!(
+        machine.calls(),
+        ["status --json --peers=false"],
+        "and named once is enough"
+    );
+}
+
+#[test]
+fn an_exit_node_with_no_name_is_never_remembered_as_named() {
+    let offline = Machine::with(&["tailscale-exit-offline"]);
+    let panel = offline.panel("{}");
+    assert_eq!(panel["bar"]["exitNode"], "", "no row names the exit node");
+    assert!(
+        !offline.home.join("cache/tailgauge/exit-node.json").exists(),
+        "an empty name was remembered"
+    );
+
+    let machine = Machine::with(&["tailscale-counting"]);
+    let cache = machine.home.join("cache/tailgauge");
+    std::fs::create_dir_all(&cache).expect("the cache directory");
+    std::fs::write(
+        cache.join("exit-node.json"),
+        r#"{"provider":"tailscale","id":"nRouterCNTRL","label":""}"#,
+    )
+    .expect("an empty name from an older binary");
+    let panel = machine.panel(r#"{"closed":true}"#);
+    assert!(
+        machine.calls().iter().any(|call| call == "status --json"),
+        "an empty name read as known"
+    );
+    assert_eq!(panel["bar"]["exitNode"], "router");
+    let remembered = std::fs::read_to_string(cache.join("exit-node.json")).expect("remembered");
+    assert!(remembered.contains(r#""label":"router""#), "{remembered}");
 }
 
 #[test]
@@ -1294,4 +1421,22 @@ fn a_login_left_waiting_does_not_hold_the_switch() {
     );
     std::fs::write(machine.home.join("release"), "").expect("the login is let go");
     let _ = up.wait();
+}
+
+#[test]
+fn watch_polls_the_light_status() {
+    let machine = Machine::with(&["tailscale-counting"]);
+    let (code, _, _) = machine.run(&["watch", "1"]);
+    assert_eq!(code, 2, "a quiet tailnet expires");
+    let asked = machine.calls();
+    assert!(
+        asked
+            .iter()
+            .any(|call| call == "status --json --peers=false"),
+        "{asked:?}"
+    );
+    assert!(
+        !asked.iter().any(|call| call == "status --json"),
+        "watch never needs the peers: {asked:?}"
+    );
 }

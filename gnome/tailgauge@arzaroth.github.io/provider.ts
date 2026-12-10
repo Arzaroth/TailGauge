@@ -75,6 +75,7 @@ export const ProviderService = GObject.registerClass({
     declare _uiState: Panel.Ui;
     declare _refreshAgain: boolean;
     declare _renames: {id: string; argv: string[]}[];
+    declare _drawn: string;
 
     get installed(): boolean {
         return this.panel.header.toggleVisible;
@@ -115,6 +116,7 @@ export const ProviderService = GObject.registerClass({
         this._uiState = {};
         this._refreshAgain = false;
         this._renames = [];
+        this._drawn = '';
 
         this._settingsChangedId = settings.connect('changed::refresh-interval',
             () => this._armPoll());
@@ -167,6 +169,7 @@ export const ProviderService = GObject.registerClass({
             features: ['rename'],
             settingExitNodeId: this.settingExitNodeId,
             selectingNetworkId: this.selectingNetworkId,
+            closed: !this._attentive,
             ...this.ui,
         };
         if (this._desired !== -1)
@@ -202,16 +205,25 @@ export const ProviderService = GObject.registerClass({
             this.lastError = stderr.trim() || 'The panel could not be read';
             return;
         }
-        let next: Panel.Panel | null = null;
-        try {
-            next = JSON.parse(stdout) as Panel.Panel;
-        } catch (e) {
-            this.lastError = `The panel could not be read: ${e}`;
-            return;
+        // The same answer draws the same panel; a tailnet of thousands is
+        // megabytes to parse for nothing.
+        let next: Panel.Panel | null = this.panel;
+        if (stdout !== this._drawn) {
+            try {
+                next = JSON.parse(stdout) as Panel.Panel;
+            } catch (e) {
+                this.lastError = `The panel could not be read: ${e}`;
+                return;
+            }
+            if (!next?.header)
+                return;
+            // Asked while the menu was closed, so it lists nothing; the open
+            // menu's own ask is queued behind it.
+            if (next.light && this._attentive)
+                return;
+            this.panel = next;
+            this._drawn = stdout;
         }
-        if (!next?.header)
-            return;
-        this.panel = next;
         // The daemon caught up with the click, so stop overriding it.
         if (this._desired !== -1 && next.header.toggleChecked === (this._desired === 1))
             this._desired = -1;
@@ -310,6 +322,7 @@ export const ProviderService = GObject.registerClass({
         // Shallow: `sections` stays the same array, so a menu that rebuilds on
         // its signature does not rebuild for a click.
         this.panel = {...this.panel, header};
+        this._drawn = '';
     }
 
     toggleTailscale(): void {
@@ -407,6 +420,7 @@ export const ProviderService = GObject.registerClass({
         this._settings.set_string('active-provider', id);
         // The panel belongs to the old provider until the next answer arrives.
         this.panel = Panel.emptyPanel();
+        this._drawn = '';
         this.refresh();
     }
 

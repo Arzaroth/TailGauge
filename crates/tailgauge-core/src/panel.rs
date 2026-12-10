@@ -578,6 +578,9 @@ pub struct NavEntry {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Panel {
+    /// Resolved from a light read: what the bar and the header draw is whole,
+    /// the lists are not. Never drawn on an open panel.
+    pub light: bool,
     pub bar: crate::bar::BarState,
     pub header: PanelHeader,
     pub status: PanelStatus,
@@ -975,7 +978,11 @@ fn networks_section(state: &PanelState) -> PanelSection {
 const MACHINE_SEARCH_MIN: usize = 8;
 
 fn machines_section(state: &PanelState, expanded_peer_id: &str, now_ms: i64) -> PanelSection {
-    let peers: &[Peer] = if state.active { &state.peers } else { &[] };
+    let peers: &[Peer] = if state.active && !state.light {
+        &state.peers
+    } else {
+        &[]
+    };
     let mut rows: Vec<PanelRow> = Vec::new();
 
     if peers.len() > MACHINE_SEARCH_MIN {
@@ -1055,9 +1062,55 @@ fn machines_section(state: &PanelState, expanded_peer_id: &str, now_ms: i64) -> 
         id: "machines".into(),
         title: "Machines".into(),
         visible: providers::provider_ready(state) && state.active,
-        empty: "No other machines found.".into(),
+        empty: if state.light {
+            "Loading machines...".into()
+        } else {
+            "No other machines found.".into()
+        },
         rows,
     }
+}
+
+/// The exit node in use, as its row names it. A light panel has no rows, so
+/// it carries the name the last full one gave the same node.
+fn exit_node_in_use(state: &PanelState, sections: &[PanelSection]) -> String {
+    let current = sections
+        .iter()
+        .filter(|s| s.id == "exitNodes")
+        .flat_map(|s| &s.rows)
+        .find(|r| r.kind == "exitNode" && r.current);
+    match current {
+        Some(row) => row.label.clone(),
+        None if state.light && state.active && !state.exit_node_id.is_empty() => {
+            state.exit_node_label.clone()
+        }
+        None => String::new(),
+    }
+}
+
+/// Whether the exit node a full panel names is the one its status routes
+/// through. Mullvad's rows are read after the status, so a switch between the
+/// two reads pairs one node's name with the other's id.
+pub fn exit_node_label_matches_status(state: &PanelState) -> bool {
+    if state.exit_node_ips.is_empty() {
+        return true;
+    }
+    let regions: &[Peer] = if providers::provider_supports(state, Capability::Mullvad) {
+        &state.mullvad_regions
+    } else {
+        &[]
+    };
+    state
+        .own_exit_nodes
+        .iter()
+        .chain(regions)
+        .find(|node| node.exit_node)
+        .is_some_and(|node| {
+            node.ipv4
+                .iter()
+                .chain(&node.ipv6)
+                .any(|ip| state.exit_node_ips.contains(ip))
+        })
 }
 
 /// One traversal order for every desktop: the header, then every navigable row
@@ -1108,8 +1161,11 @@ pub fn panel_spec(state: &PanelState, options: &ResolveOptions) -> Panel {
         networks_section(state),
         machines_section(state, &options.expanded_peer_id, options.now_ms),
     ];
+    let mut bar = crate::bar::bar_state(state);
+    bar.exit_node = exit_node_in_use(state, &sections);
     Panel {
-        bar: crate::bar::bar_state(state),
+        light: state.light,
+        bar,
         navigation: panel_navigation(&header, &sections),
         header,
         status: panel_status(state),

@@ -62,17 +62,40 @@ impl Capabilities {
     }
 }
 
+/// How much of its status a read asks a provider for. `Light` is what the bar
+/// and the header draw, for a panel that is not on screen; a provider whose
+/// CLI has no cheaper form answers it in full.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Detail {
+    #[default]
+    Full,
+    Light,
+}
+
 /// What a provider does, one implementation per provider. Each optional
 /// command is `None` on a provider without it, never an argv aimed at another
 /// provider's binary.
 pub trait Backend: Sync + std::fmt::Debug {
     fn status(&self) -> Vec<String>;
 
+    /// `status()` without the peers, when the CLI can leave them out.
+    fn light_status(&self) -> Option<Vec<String>> {
+        None
+    }
+
     /// What `parse_status` reads, gathered through `run`, which runs an argv
     /// and hands back what it printed. `None` is a daemon that did not answer.
     /// One call to `status()` unless the provider needs several.
-    fn read_status(&self, run: &dyn Fn(&[String]) -> Option<Output>) -> Option<String> {
-        let out = run(&self.status())?;
+    fn read_status(
+        &self,
+        run: &dyn Fn(&[String]) -> Option<Output>,
+        detail: Detail,
+    ) -> Option<String> {
+        let argv = match detail {
+            Detail::Light => self.light_status().unwrap_or_else(|| self.status()),
+            Detail::Full => self.status(),
+        };
+        let out = run(&argv)?;
         out.status
             .success()
             .then(|| String::from_utf8_lossy(&out.stdout).trim_end().to_string())
@@ -661,6 +684,15 @@ mod tests {
             ["tailscale", "status", "--json"]
         );
         assert_eq!(netbird.backend.status(), ["netbird", "status", "--json"]);
+        assert_eq!(
+            tailscale.backend.light_status().unwrap(),
+            ["tailscale", "status", "--json", "--peers=false"]
+        );
+        assert_eq!(
+            netbird.backend.light_status(),
+            None,
+            "NetBird's CLI has no status without its peers"
+        );
         assert_eq!(
             tailscale
                 .backend

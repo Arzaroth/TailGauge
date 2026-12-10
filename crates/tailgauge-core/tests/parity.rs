@@ -270,7 +270,7 @@ fn no_qml_frontend_rebuilds_its_rows_just_to_redraw_them() {
             "{name} hands the sections array to a Repeater"
         );
         assert!(
-            source.contains(".modelData.rows.length : 0"),
+            source.contains(".listStart : 0"),
             "{name} hands rows to a Repeater"
         );
         assert!(
@@ -454,6 +454,132 @@ fn no_frontend_gates_a_control_on_background_work() {
             );
         }
     }
+}
+
+/// A closed panel is asked for the bar and the header only, which is what keeps
+/// a tailnet of thousands cheap between opens. Absent `closed` is the whole
+/// panel, so a frontend that forgets to send it is slow rather than broken:
+/// nothing but this check would notice.
+#[test]
+fn every_frontend_asks_for_a_light_panel_while_it_is_closed() {
+    for (name, file) in [
+        (
+            "plasma",
+            "plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml",
+        ),
+        ("gnome", "gnome/tailgauge@arzaroth.github.io/provider.ts"),
+        ("omarchy", "omarchy/arzaroth.tailgauge/Service.qml"),
+    ] {
+        let source = code_only(&repo_file(file));
+        assert!(
+            source
+                .lines()
+                .any(|l| l.contains("closed: !") && l.contains("attentive")),
+            "{name} never tells the binary its panel is closed"
+        );
+        // A light answer has no machines: drawn on an open panel, it empties
+        // the list the user opened it to read.
+        assert!(
+            source
+                .lines()
+                .any(|l| l.contains("next.light &&") && l.contains("attentive")),
+            "{name} draws a light answer on an open panel"
+        );
+    }
+    let plasma = code_only(&repo_file(
+        "plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml",
+    ));
+    let omarchy = code_only(&repo_file("omarchy/arzaroth.tailgauge/Service.qml"));
+    for (name, source) in [("plasma", plasma), ("omarchy", omarchy)] {
+        assert!(
+            source.contains("onAttentiveChanged: if (attentive) refresh()"),
+            "{name} waits for the next tick to ask an opened panel for its machines"
+        );
+    }
+}
+
+/// A tailnet of thousands is thousands of rows; every surface builds the ones
+/// in sight.
+#[test]
+fn no_frontend_builds_a_row_for_every_machine_up_front() {
+    for (name, file) in [
+        (
+            "plasma",
+            "plasma/org.tailgauge.plasmoid/contents/ui/FullRep.qml",
+        ),
+        ("omarchy", "omarchy/arzaroth.tailgauge/Panel.qml"),
+    ] {
+        let source = code_only(&repo_file(file));
+        assert!(
+            source.contains("ListView") && source.contains("listRows.length"),
+            "{name} no longer draws the machines through a ListView"
+        );
+    }
+    let gnome = code_only(&repo_file(
+        "gnome/tailgauge@arzaroth.github.io/extension.ts",
+    ));
+    assert!(
+        gnome.contains("MACHINE_BATCH") && gnome.contains("_fillMachinesNearEnd"),
+        "GNOME builds every machine row at once"
+    );
+    assert!(
+        gnome.contains("this._fillSubmenu(item, item._row ?? row)"),
+        "GNOME fills every machine's submenu before it is opened"
+    );
+    let tui = repo_file("crates/tailgauge/src/tui/render.rs");
+    assert!(
+        tui.contains("visible_window("),
+        "the TUI builds a line for every row on every frame"
+    );
+}
+
+/// `tests/qml/plasma-view.qml` drives the Plasma popup; nothing can load the
+/// Omarchy panel off its shell, so both are held to the same two shapes here.
+/// A count as a list's model resets it to the top on every machine that comes
+/// or goes, and a list asked to reveal only rows it never built leaves a
+/// clipped row hidden.
+#[test]
+fn a_machines_list_keeps_its_place_and_shows_the_cursor() {
+    for (name, file) in [
+        (
+            "plasma",
+            "plasma/org.tailgauge.plasmoid/contents/ui/FullRep.qml",
+        ),
+        ("omarchy", "omarchy/arzaroth.tailgauge/Panel.qml"),
+    ] {
+        let source = code_only(&repo_file(file));
+        assert!(
+            source.contains("model: ListModel { id: rowSlots }")
+                && !source.contains("model: sectionView.listRows.length"),
+            "{name}'s machines list goes back to the top when a machine comes or goes"
+        );
+        let reveal = source
+            .split("function scrollCursorIntoView(revealed)")
+            .nth(1)
+            .unwrap_or_else(|| panic!("{name} no longer scrolls the cursor into view"));
+        let asked = reveal
+            .find(".reveal(")
+            .unwrap_or_else(|| panic!("{name} never asks its list"));
+        let built = reveal
+            .find("rowItems[")
+            .unwrap_or_else(|| panic!("{name} never measures the row"));
+        assert!(
+            asked < built && !reveal[..asked].contains("!item"),
+            "{name} asks its list to show the cursor's row only when it was never built"
+        );
+    }
+}
+
+/// The tooltip's exit node is read off the bar, which a light panel still
+/// carries and the exit-node rows do not; the rows are only for a binary older
+/// than the widget, which never sends a light panel or the bar's name.
+#[test]
+fn the_plasma_tooltip_names_the_exit_node_from_the_bar() {
+    let main = repo_file("plasma/org.tailgauge.plasmoid/contents/ui/main.qml");
+    assert!(
+        main.contains("root.barState.exitNode !== undefined ? root.barState.exitNode :"),
+        "the tooltip reads a section a closed panel does not fill"
+    );
 }
 
 #[test]

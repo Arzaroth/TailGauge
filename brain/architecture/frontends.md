@@ -24,7 +24,7 @@ Each has one service file that owns the subprocesses (`ProviderService.qml`,
   `lastError`, the in-flight ids, `features` (what it can draw,
   [panel-spec.md](panel-spec.md#the---ui-state-a-frontend-hands-back)),
   `active` only while an optimistic toggle is pending, merged with the view's `ui` (`recentRegions`, `mullvadPickerOpen`,
-  `expandedPeerId`, `phraseIndex`). Assigning `ui` re-asks at once (`onUiChanged`
+  `expandedPeerId`, `phraseIndex`), and `closed: !attentive`. Assigning `ui` re-asks at once (`onUiChanged`
   on the QML services, the `set ui` accessor in `provider.ts`). GNOME's
   `_pushUi` always sends `mullvadPickerOpen: true` and never sends
   `expandedPeerId`. The answer
@@ -35,6 +35,17 @@ Each has one service file that owns the subprocesses (`ProviderService.qml`,
   `activeProviderId` has moved since it was asked (`_askedProviderId`, the
   `asked` closure in `provider.ts`), so a switch mid-poll never draws the old
   provider.
+- **Asks light while closed.** A closed panel sends `closed: true` and draws
+  the light answer (the bar, the header, no machines). An answer with
+  `light: true` is never drawn while `attentive`: opening asks again at once
+  (the `attentive` setter in `provider.ts`, `onAttentiveChanged` in the QML
+  services), queued behind the light poll in flight, so the machines arrive
+  with the first whole answer and are never emptied by a light one
+  ([decision 0013](../decisions.md#0013-a-closed-panel-is-read-light-and-the-core-says-so)).
+- **Skips an answer it has already drawn.** `_drawn` holds the text of the
+  answer last assigned; the same text again is not parsed (a 4,000-machine
+  panel is 13 MB of JSON), only checked against `_desired`. A local patch
+  (`_showOptimistically`) or a provider switch clears it.
 - **Acts** only through the binary: `_ctl(kind, action, extra)` runs what
   `_ctlArgv(action, extra)` builds,
   `tailgauge ctl [--provider <id>] <action>` (`up`, `down`, `switch-account`,
@@ -50,7 +61,7 @@ Each has one service file that owns the subprocesses (`ProviderService.qml`,
   until the binary's header agrees.
 - **Keeps fresh** with the three clocks in [overview.md](overview.md): `tailgauge
   watch 300` re-armed after 250 ms or backed off 30 s, a poll at the configured
-  interval (3 s while `attentive`, i.e. open), a 600 ms settle refresh after a
+  interval (3 s while `attentive`, i.e. open, light while not), a 600 ms settle refresh after a
   command, and `--check-update` every six hours.
 - **Persists** the shown provider and the recent Mullvad regions (five, chosen
   one first) in the desktop's own settings.
@@ -107,7 +118,9 @@ that test existed.
   `recentMullvadRegions`, `showStatusInPanel` in `contents/config/main.xml`),
   sets `attentive: root.expanded`, `version: Plasmoid.metaData.version`, and
   builds the tooltip: `bar.tooltip`, then `lastError`, then `Exit node: %1`
-  from the current `exitNode` row. `ConfigGeneral.qml` exposes the refresh
+  from `bar.exitNode`, which a closed (light) panel carries too; a binary
+  older than the widget sends no `exitNode`, and then the current
+  `exitNode` row names it (`currentExitNodeRow`). `ConfigGeneral.qml` exposes the refresh
   interval (5 to 3600) and showing the machine name next to the icon.
 - `ProviderService.qml` imports no plasmoid module, so `tests/qml/plasma.qml`
   can load it with `Plasma5Support` stubbed. The executable engine takes a
@@ -115,9 +128,19 @@ that test existed.
   (`_quote`, `_command`), and each run gets a `# tailgauge-<seq>` suffix because
   the engine keys a source by its command line. `busy` counts only user kinds
   (`action`, `switch`, `exitNode`, `network`, `operator`, `applyUpdate`).
-- `FullRep.qml` draws sections and rows through counted Repeaters
+- `FullRep.qml` draws sections through a counted Repeater
   (`model: full.panel.sections.length`) so a new panel object does not destroy
-  the delegate holding a search field; `PanelRowView.qml` keeps row
+  the delegate holding a search field. Each section's rows go through the
+  inline `component RowGroup`: the rows before `listStart` (the search field's
+  neighbours) through a counted Repeater, the rest through a `ListView` capped
+  at `gridUnit * 20` whose delegate reads `rows[listRows[index]]`, so only the
+  rows in sight exist (4,000 machines: 31 row views instead of 4,013). Its
+  model is a `ListModel` (`rowSlots`) that `fitSlots` grows and shrinks at
+  its end, since a count as a model resets the list to its top whenever a
+  machine comes or goes. `registerList` keeps each list, and
+  `scrollCursorIntoView` asks every list to `reveal(id)` the cursor's row
+  (`positionViewAtIndex(..., ListView.Contain)`) before it scrolls the popup,
+  built or not: a row built in the list's cache can still be clipped by it. `PanelRowView.qml` keeps row
   registration alive with `syncRegistration()`. Copy options open a popup menu.
 - Global shortcut: none in the widget; bind `tailgauge-ctl toggle` as a custom
   command in System Settings.
@@ -139,9 +162,19 @@ that test existed.
   `SECTION_IDS` inside a scroll view sized to the work area, then Refresh
   (labelled from `header.actions`), Settings and the footer. Rows with
   children, copy options or actions become submenus; machines and the Mullvad
-  picker are submenus. The menu rebuilds only when `_signatureOf(panel)`
+  picker are submenus. Machines are built `MACHINE_BATCH` (50) at a time:
+  `_fillMachinesNearEnd`, on the scroll adjustment's `value` and `upper`,
+  queues `_fillMachines` on idle as the view nears the end, a rebuild keeps
+  the count already built, and a search builds what it needs to show its
+  matches. A poll that changes which machines the query leaves, so the rows
+  built are no longer its first ones, rebuilds as many as were built
+  (`builtPrefixHolds`). The Mullvad picker is filled as it is built; every
+  other submenu is a placeholder until first opened (`_fillSubmenu`).
+  The menu rebuilds only when `_signatureOf(panel)`
   changes; typing filters by hiding rows (`_applySearch`), never by
-  rebuilding. A redraw (`_applyRow`) refreshes each item's `_row`, and every
+  rebuilding the menu. The machine search is the exception within its
+  section: a new machine query destroys the machine items built and fills a
+  new batch of its matches (`_fillMachines`). A redraw (`_applyRow`) refreshes each item's `_row`, and every
   click, copy and send reads it: a network joined or left keeps its id, so a
   click bound to the row it was built from left it again
   (`a_gnome_click_acts_on_the_row_as_it_is_now`). `_syncHeader` mirrors `toggleChecked` onto the switch with its
@@ -193,6 +226,10 @@ that test existed.
   `persistSetting` writes `activeProvider` and `recentMullvadRegions` back with
   `bar.shell.updateEntryInline`. The manifest's `barWidget.schema` exposes only
   `refreshIntervalSec`.
+- `Panel.qml` draws rows through the same `RowGroup` split as Plasma's
+  `FullRep.qml` (a counted Repeater up to `listStart`, then a `ListView`
+  capped at `Style.space(300)`), with the same `rowSlots` model and the same
+  `reveal` on the cursor.
 - Keys go through a `PanelKeyCatcher` that blocks while the copy menu is open or
   when it is not focused, so search fields receive `h`, `j`, `k`, `l`, `x` and
   letters intact. Tab switches between bar panels.
@@ -214,15 +251,16 @@ that test existed.
 
 `tailgauge tui` (or `tailgauge-tui`) draws the same `panel_spec` in a terminal,
 gathering and acting on a worker thread, re-gathering every 3 s and 600 ms after
-a command. It has no watcher and no settings file. See
+a command. It has no watcher and no settings file. It renders only the rows
+that fit the terminal (`visible_window` in `render.rs`) and always reads full. See
 [../features/tui.md](../features/tui.md).
 
 ## Sources
 
 - `plasma/org.tailgauge.plasmoid/contents/ui/{main,CompactRep,FullRep,PanelRowView,ProviderService,ConfigGeneral}.qml`, `plasma/org.tailgauge.plasmoid/contents/config/main.xml`, `plasma/org.tailgauge.plasmoid/metadata.json`
-- `gnome/tailgauge@arzaroth.github.io/panel.ts` (`SECTION_IDS`, `emptyPanel`), `provider.ts` (`ProviderService`, `ui` accessor, `_ui`, `_ctl`, `toggleTailscale`, `_showOptimistically`, `_watch`, `_armPoll`), `extension.ts` (`box`, `scrollView`, `TailGaugeIndicator`, `_cycleProvider`, `_pushUi`, `toggle`, `_signatureOf`, `_applySearch`, `_onMenuKey`, `_dispatch`), `prefs.ts`, `metadata.json`, `schemas/org.gnome.shell.extensions.tailgauge.gschema.xml`
+- `gnome/tailgauge@arzaroth.github.io/panel.ts` (`SECTION_IDS`, `emptyPanel`), `provider.ts` (`ProviderService`, `ui` accessor, `_ui`, `_ctl`, `toggleTailscale`, `_showOptimistically`, `_watch`, `_armPoll`), `extension.ts` (`box`, `scrollView`, `TailGaugeIndicator`, `_cycleProvider`, `_pushUi`, `toggle`, `_signatureOf`, `_applySearch`, `_onMenuKey`, `_dispatch`, `_fillMachines`, `_fillMachinesNearEnd`, `_fillSubmenu`), `prefs.ts`, `metadata.json`, `schemas/org.gnome.shell.extensions.tailgauge.gschema.xml`
 - `omarchy/arzaroth.tailgauge/{Panel,Service}.qml` (`IpcHandler`, `diagnose`, `persistSetting`, `cycleProvider`, `motion`), `omarchy/arzaroth.tailgauge/manifest.json`
-- `crates/tailgauge/src/tui.rs`, `crates/tailgauge/src/copy.rs`
+- `crates/tailgauge/src/tui.rs`, `crates/tailgauge/src/tui/render.rs` (`visible_window`), `crates/tailgauge/src/copy.rs`
 - `scripts/build.sh`, `tsconfig.gnome.json`, `tests/qml/run.sh`, `tests/gnome/shell/run.sh`
 - `crates/tailgauge-core/tests/parity.rs` (`no_click_on_the_bar_icon_toggles_a_connection`), `tests/gnome/provider.test.js`, `crates/tailgauge/tests/e2e.rs` (`every_command_the_frontends_invoke_exists`)
 - `gnome/tailgauge@arzaroth.github.io/stylesheet.css` (`.tailgauge-icon`, `.tailgauge-panel-count`), `tests/gnome/shell/probe@tailgauge.test/extension.js`

@@ -39,6 +39,16 @@ test('the region key is read off the id rather than rebuilt', () => {
     assert.equal(Panel.mullvadRegionKey({}), '');
 });
 
+test('a poll that changes what the query leaves breaks the built prefix', () => {
+    const rows = ids => ids.map(id => ({id}));
+    assert.equal(Panel.builtPrefixHolds(['a', 'b'], rows(['a', 'b', 'c'])), true);
+    assert.equal(Panel.builtPrefixHolds([], rows(['a'])), true, 'nothing built yet');
+    assert.equal(Panel.builtPrefixHolds(['b', 'c'], rows(['a', 'b', 'c'])), false,
+        'a machine that started matching ahead of the built rows');
+    assert.equal(Panel.builtPrefixHolds(['a', 'b'], rows(['a'])), false,
+        'a built machine that stopped matching');
+});
+
 test('choosing a region moves it to the front, capped', () => {
     const recent = ['a', 'b', 'c'];
     assert.deepEqual(Panel.pushRecentMullvad(recent, 'b', 5), ['b', 'a', 'c'], 'and never twice');

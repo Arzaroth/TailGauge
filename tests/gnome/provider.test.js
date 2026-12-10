@@ -88,6 +88,60 @@ test('a refresh queued behind the answer that settles a click does not carry the
     assert.equal(askedWith().active, undefined, 'the daemon agreed, so the next ask leaves it to the daemon');
 });
 
+/// The fixture as a closed menu is answered: flagged light, no machines.
+function lightPanel() {
+    const light = JSON.parse(PANEL);
+    light.light = true;
+    light.header.title = 'asked while closed';
+    for (const section of light.sections) {
+        if (section.id === 'machines')
+            section.rows = [];
+    }
+    return JSON.stringify(light);
+}
+
+test('a closed menu asks for a light panel, and opening it asks for the whole one', () => {
+    const {svc} = service({answerFirst: false});
+    assert.equal(askedWith().closed, true, 'the menu starts closed');
+    Gio.__find('panel').answer(lightPanel(), '', 0);
+    assert.equal(svc.panel.header.title, 'asked while closed', 'a closed menu draws its light answer');
+    svc.attentive = true;
+    assert.equal(askedWith().closed, false);
+});
+
+test('a menu opened mid light poll never draws that answer, and asks for the whole one behind it', () => {
+    const {svc} = service();
+    svc.refresh();
+    const light = Gio.__find('panel');
+    assert.equal(askedWith().closed, true);
+    svc.attentive = true;
+    light.answer(lightPanel(), '', 0);
+    assert.equal(svc.panel.header.title, 'workstation', 'the open menu keeps its machines');
+    const full = Gio.__find('panel');
+    assert.notEqual(full, light, 'the open menu asked again once the light poll landed');
+    assert.equal(askedWith().closed, false);
+    const whole = JSON.parse(PANEL);
+    whole.header.title = 'asked while open';
+    full.answer(JSON.stringify(whole), '', 0);
+    assert.equal(svc.panel.header.title, 'asked while open');
+});
+
+test('the same answer again is not parsed, but still settles a click', () => {
+    const {svc} = service();
+    const off = JSON.parse(PANEL);
+    off.header.toggleChecked = false;
+    svc.refresh();
+    Gio.__find('panel').answer(JSON.stringify(off), '', 0);
+    const drawn = svc.panel;
+    svc.refresh();
+    Gio.__find('panel').answer(JSON.stringify(off), '', 0);
+    assert.equal(svc.panel, drawn, 'the panel object is the one already drawn');
+    svc.down();
+    assert.equal(svc._desired, 0);
+    Gio.__find('panel').answer(JSON.stringify(off), '', 0);
+    assert.equal(svc._desired, -1, 'an answer that agrees with the click clears the override');
+});
+
 test('an answer lands, and the derived properties follow it', () => {
     const {svc} = service();
     assert.equal(svc.panel.header.title, 'workstation');

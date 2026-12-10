@@ -1,4 +1,4 @@
-use super::{Authorization, Backend, Switch, argv};
+use super::{Authorization, Backend, Detail, Switch, argv};
 use crate::network::Network;
 use crate::status::StatusResult;
 use crate::zerotier::{self as zt, ACCESS_DENIED};
@@ -11,14 +11,20 @@ impl Backend for ZeroTier {
         argv(&["zerotier-cli", "-j", "info"])
     }
 
-    /// Three calls, read as one answer. A refusal from any of them is the
-    /// user's to fix rather than a service that is down.
+    /// Three calls, read as one answer, or two when the peers are left out. A
+    /// refusal from any of them is the user's to fix rather than a service
+    /// that is down.
     fn read_status(
         &self,
         run: &dyn Fn(&[String]) -> Option<std::process::Output>,
+        detail: Detail,
     ) -> Option<String> {
+        let commands: &[&str] = match detail {
+            Detail::Full => &["info", "listnetworks", "peers"],
+            Detail::Light => &["info", "listnetworks"],
+        };
         let mut answers = Vec::new();
-        for command in ["info", "listnetworks", "peers"] {
+        for command in commands {
             let out = run(&argv(&["zerotier-cli", "-j", command]))?;
             let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
             if !out.status.success() {
@@ -27,7 +33,8 @@ impl Backend for ZeroTier {
             }
             answers.push(stdout);
         }
-        Some(zt::envelope(&answers[0], &answers[1], &answers[2]))
+        let peers = answers.get(2).map_or("[]", String::as_str);
+        Some(zt::envelope(&answers[0], &answers[1], peers))
     }
 
     fn parse_status(&self, raw: &str) -> StatusResult {
@@ -106,7 +113,7 @@ mod tests {
             ("peers", 0, "[]", ""),
         ]);
         assert_eq!(
-            ZeroTier.read_status(&refused_late).as_deref(),
+            ZeroTier.read_status(&refused_late, Detail::Full).as_deref(),
             Some(ACCESS_DENIED)
         );
     }
@@ -119,17 +126,33 @@ mod tests {
             ("listnetworks", 1, down, ""),
             ("peers", 1, down, ""),
         ]);
-        assert_eq!(ZeroTier.read_status(&stopped), None);
+        assert_eq!(ZeroTier.read_status(&stopped, Detail::Full), None);
 
         let up = answering(&[
             ("info", 0, r#"{"address":"a1b2c3d4e5","online":true}"#, ""),
             ("listnetworks", 0, "[]", ""),
             ("peers", 0, "[]", ""),
         ]);
-        let raw = ZeroTier.read_status(&up).expect("an answer");
+        let raw = ZeroTier.read_status(&up, Detail::Full).expect("an answer");
         assert!(matches!(
             ZeroTier.parse_status(&raw),
             StatusResult::Ok(ok) if ok.self_name == "a1b2c3d4e5" && !ok.running
+        ));
+    }
+
+    #[test]
+    fn a_light_read_never_asks_for_the_peers() {
+        let no_peers = answering(&[
+            ("info", 0, r#"{"address":"a1b2c3d4e5","online":true}"#, ""),
+            ("listnetworks", 0, "[]", ""),
+        ]);
+        assert_eq!(ZeroTier.read_status(&no_peers, Detail::Full), None);
+        let raw = ZeroTier
+            .read_status(&no_peers, Detail::Light)
+            .expect("an answer without the peers call");
+        assert!(matches!(
+            ZeroTier.parse_status(&raw),
+            StatusResult::Ok(ok) if ok.self_name == "a1b2c3d4e5" && ok.peers.is_empty()
         ));
     }
 

@@ -10,17 +10,17 @@ the last is local and opt-in. No coverage tooling or floor exists in this repo.
 | `parity.rs` | no frontend decides what the panel already decided | `cargo test` |
 | `e2e.rs` + inner tests | the shipped binary, the CLI surface, distribution | `cargo test` |
 | `install.rs` | `install.sh` piped, against a release laid out on disk | `cargo test` |
-| `tests/qml`, `tests/gnome` | each frontend's service against a recorded panel | `tests/qml/run.sh`, `node --test` |
+| `tests/qml`, `tests/gnome` | each frontend's service, and the Plasma popup, against a recorded panel | `tests/qml/run.sh`, `node --test` |
 | `tests/gnome/shell` | the extension's menu in a real GNOME Shell | `tests/gnome/shell/run.sh` |
 | `tests/zerotier` | not a suite: records the ZeroTier captures from two real nodes | `tests/zerotier/record.sh` (docker) |
 
 ## Specification (`crates/tailgauge-core/tests/specification.rs`)
 
-The behaviour of `panel_spec` and the parsers, around 125 tests grouped by
+The behaviour of `panel_spec` and the parsers, around 130 tests grouped by
 banner comments: parsers, sections, machines and search, header / status /
 traversal, banner and footer, provider registry, NetBird, the bar, expanded
 rows, Headscale, ZeroTier. It resolves panels from captures in
-`tests/fixtures/`: `status.json`, `exit-nodes.txt`, `accounts.json`
+`tests/fixtures/`: `status.json`, `status-light.json` (`--peers=false`), `exit-nodes.txt`, `accounts.json`
 (Tailscale), `headscale-status.json`, `headscale-exit-nodes.txt` (a client on
 Headscale), `netbird-status.json`, `netbird-status-idle.json`,
 `netbird-networks.txt`, and the `zerotier-*.json` captures, at a fixed `NOW`.
@@ -97,6 +97,14 @@ list in [panel-spec.md](panel-spec.md).
   XHR, a 10 s watchdog, and `Qt.exit` as the result. Each harness loads the
   service, feeds it `tests/qml/fixtures/panel.json`, and checks what it parsed
   and what it sends back (Plasma: the `sh -c` quoting of the `--ui` JSON).
+  `plasma-view.qml` draws the Plasma popup itself (`FullRep.qml`) offscreen,
+  with Kirigami and the Plasma components stubbed over the real QtQuick
+  Controls, against the fixture grown to 200 machines: the cursor walked down
+  the machines list stays inside the list's visible area, and a machine coming
+  or going leaves the list where it was. The popup sits below the pointer's
+  resting place, since a row scrolled under it takes the cursor as a hover
+  does. Nothing loads the Omarchy panel off its shell; parity holds it to the
+  same shapes (`a_machines_list_keeps_its_place_and_shows_the_cursor`).
 - **GNOME node tests** (`tests/gnome/*.test.js`): `node --import
   ./tests/gnome/register.js` installs `gi-loader.js`, which answers `gi://Gio`,
   `gi://GLib`, `gi://GObject` with `tests/gnome/mocks/`. They import the
@@ -130,7 +138,7 @@ test could see it. Run at 45 and 50 after any
 - `crates/tailgauge/tests/e2e.rs` (`Machine::with`, `Machine::run`, `every_command_the_frontends_invoke_exists`)
 - `crates/tailgauge/tests/install.rs` (`Release::new`, `Release::install`)
 - `crates/tailgauge/src/project.rs` (`mod tests`, `published_suffixes`), `crates/tailgauge/src/main.rs` (`mod tests`)
-- `tests/qml/run.sh`, `tests/qml/Check.qml`, `tests/qml/plasma.qml`, `tests/qml/omarchy.qml`, `tests/qml/stubs/`, `tests/qml/fixtures/panel.json`
+- `tests/qml/run.sh`, `tests/qml/Check.qml`, `tests/qml/plasma.qml`, `tests/qml/plasma-view.qml`, `tests/qml/omarchy.qml`, `tests/qml/stubs/`, `tests/qml/fixtures/panel.json`
 - `tests/gnome/register.js`, `tests/gnome/gi-loader.js`, `tests/gnome/mocks/`, `tests/gnome/panel.test.js`, `tests/gnome/provider.test.js`
 - `tests/gnome/shell/run.sh`, `tests/gnome/shell/boot.sh`, `tests/gnome/shell/Containerfile`, `tests/gnome/shell/probe@tailgauge.test/`
 - `tests/zerotier/record.sh`

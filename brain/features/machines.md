@@ -53,7 +53,13 @@ with the connection (`this_device_disappears_with_the_tailnet_it_belongs_to`).
   the query filtered out
   (`navigation_repeats_the_scope_and_key_of_the_row_it_points_at`).
 - With no peers at all the section's own `empty` text applies: "No other
-  machines found."
+  machines found." A light panel (asked while closed) has no rows and reads
+  "Loading machines..." instead
+  (`a_light_panel_says_its_machines_are_loading_rather_than_absent`).
+- Only the rows in sight are built: a `ListView` past the search field on
+  Plasma and Omarchy, batches of 50 filled as the menu scrolls on GNOME, the
+  visible window in the TUI ([frontends](../architecture/frontends.md)). A
+  4,000-machine tailnet is still one 13 MB answer per open poll.
 
 ## Sources
 

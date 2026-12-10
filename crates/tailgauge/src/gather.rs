@@ -8,7 +8,7 @@
 use std::fs;
 use std::io::Read;
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use socket2::{Domain, SockAddr, Socket, Type};
 use tailgauge_core as core;
 use tailgauge_core::panel_state::{PanelState, ProviderState, UpdateInfo};
-use tailgauge_core::providers::{self, Capability, ProviderDescriptor};
+use tailgauge_core::providers::{self, Capability, Detail, ProviderDescriptor};
 
 use selvedge::state;
 use selvedge::update::Owner;
@@ -64,6 +64,9 @@ pub struct Ui {
     pub mullvad_picker_open: bool,
     #[serde(rename = "expandedPeerId")]
     pub expanded_peer_id: String,
+    /// The panel is not on screen, so only the bar and the header are drawn.
+    /// Absent is open: a frontend that never says gets the whole panel.
+    pub closed: bool,
 }
 
 /// Which providers are on PATH. Answered in-process: `which` was a subprocess
@@ -84,16 +87,17 @@ fn probe() -> Vec<ProviderState> {
 pub const READ_LIMIT: Duration = Duration::from_secs(5);
 
 /// What the provider's `status` printed, or `None` as for a failed call.
-pub fn status_output(provider: &ProviderDescriptor) -> Option<String> {
+pub fn status_output(provider: &ProviderDescriptor, detail: Detail) -> Option<String> {
     if daemon_is_down(provider) {
         return None;
     }
     // One budget for the whole read: a backend that makes several calls
-    // (ZeroTier, three) shares it rather than getting a limit per call.
+    // (ZeroTier, up to three) shares it rather than getting a limit per call.
     let deadline = Instant::now() + READ_LIMIT;
-    provider
-        .backend
-        .read_status(&|argv| run_bounded(argv, deadline.saturating_duration_since(Instant::now())))
+    provider.backend.read_status(
+        &|argv| run_bounded(argv, deadline.saturating_duration_since(Instant::now())),
+        detail,
+    )
 }
 
 /// Run `argv` to completion, or kill it at `limit` and answer `None`, as for
@@ -235,12 +239,15 @@ fn refuses(socket: &std::path::Path) -> bool {
 /// Every installed provider's status, gathered at once. The bar describes the
 /// machine rather than the view, so the one being shown is not the only one
 /// worth asking.
-fn statuses(installed: &[&'static ProviderDescriptor]) -> Vec<(&'static str, core::StatusResult)> {
+fn statuses(
+    installed: &[&'static ProviderDescriptor],
+    detail: Detail,
+) -> Vec<(&'static str, core::StatusResult)> {
     let handles: Vec<_> = installed
         .iter()
         .map(|&provider| {
             thread::spawn(move || {
-                let raw = status_output(provider).unwrap_or_default();
+                let raw = status_output(provider, detail).unwrap_or_default();
                 (provider.id, provider.backend.parse_status(&raw))
             })
         })
@@ -371,12 +378,18 @@ pub fn panel_state(ui: &Ui) -> PanelState {
         setting_exit_node_id: ui.setting_exit_node_id.clone(),
         selecting_network_id: ui.selecting_network_id.clone(),
         update: Some(update_info()),
+        light: ui.closed,
         ..PanelState::default()
+    };
+    let detail = if ui.closed {
+        Detail::Light
+    } else {
+        Detail::Full
     };
 
     let installed = providers::installed_providers(&state);
     let observed = snapshot_stamp();
-    let gathered = statuses(&installed);
+    let gathered = statuses(&installed, detail);
     let summaries: Vec<_> = gathered
         .iter()
         .map(|(id, status)| core::bar::summarize_provider(id, status))
@@ -391,9 +404,25 @@ pub fn panel_state(ui: &Ui) -> PanelState {
     // reads as nothing having happened is worse than one the next poll undoes.
     state.active = ui.active.unwrap_or(state.running);
 
+    // A light read has the exit node's id and nothing to call it by. The name
+    // the last full panel gave it does, and one never named is read in full.
+    if state.light && !state.exit_node_id.is_empty() {
+        match remembered_exit_node(active.id, &state.exit_node_id) {
+            Some(label) => state.exit_node_label = label,
+            None => {
+                return panel_state(&Ui {
+                    closed: false,
+                    ..ui.clone()
+                });
+            }
+        }
+    }
+
     // Only what the panel will actually draw. A provider with no Mullvad has
-    // no region list to fetch, and asking anyway is a round trip per poll.
-    if state.running || providers::provider_supports(&state, Capability::Accounts) {
+    // no region list to fetch, and asking anyway is a round trip per poll. A
+    // closed panel draws none of them.
+    if !state.light && (state.running || providers::provider_supports(&state, Capability::Accounts))
+    {
         let extras = extras(active);
         state.mullvad_regions = extras.mullvad_regions;
         state.selected_account_id = extras.accounts.selected_account_id.clone();
@@ -420,6 +449,64 @@ pub fn panel_state(ui: &Ui) -> PanelState {
     }
 
     state
+}
+
+fn exit_node_file() -> PathBuf {
+    state::cache_dir(&TAILGAUGE).join("exit-node.json")
+}
+
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct RememberedExitNode {
+    provider: String,
+    id: String,
+    label: String,
+}
+
+fn remembered_exit_node(provider_id: &str, exit_node_id: &str) -> Option<String> {
+    let stored: RememberedExitNode =
+        serde_json::from_str(&fs::read_to_string(exit_node_file()).ok()?).ok()?;
+    (stored.provider == provider_id && stored.id == exit_node_id && !stored.label.is_empty())
+        .then_some(stored.label)
+}
+
+/// Keeps the name a full panel gave the exit node in use, for the light ones
+/// drawn while the panel is closed. Losing the file costs one full read.
+pub fn remember_exit_node(state: &PanelState, panel: &core::panel::Panel) {
+    if state.light
+        || state.exit_node_id.is_empty()
+        || panel.bar.exit_node.is_empty()
+        || !core::panel::exit_node_label_matches_status(state)
+    {
+        return;
+    }
+    let Some(provider) = providers::active_provider(state) else {
+        return;
+    };
+    if remembered_exit_node(provider.id, &state.exit_node_id).as_ref() == Some(&panel.bar.exit_node)
+    {
+        return;
+    }
+    let next = RememberedExitNode {
+        provider: provider.id.into(),
+        id: state.exit_node_id.clone(),
+        label: panel.bar.exit_node.clone(),
+    };
+    write_exit_node(&exit_node_file(), &next);
+}
+
+fn write_exit_node(path: &Path, next: &RememberedExitNode) {
+    let staged = path.with_extension(format!("tmp.{}", std::process::id()));
+    let stored = path
+        .parent()
+        .is_some_and(|parent| fs::create_dir_all(parent).is_ok())
+        && serde_json::to_vec(next)
+            .ok()
+            .is_some_and(|bytes| fs::write(&staged, bytes).is_ok())
+        && fs::rename(&staged, path).is_ok();
+    if !stored {
+        let _ = fs::remove_file(&staged);
+    }
 }
 
 fn connection_order_file() -> PathBuf {
@@ -534,6 +621,8 @@ fn connect(
         state.file_sharing = status.file_sharing;
         state.peers = status.peers.clone();
         state.own_exit_nodes = status.exit_nodes.clone();
+        state.exit_node_id = status.exit_node_id.clone();
+        state.exit_node_ips = status.exit_node_ips.clone();
         state.networks = status.networks.clone();
     }
     Some(active)
@@ -547,7 +636,7 @@ pub fn connection_state() -> PanelState {
         ..PanelState::default()
     };
     let installed = providers::installed_providers(&state);
-    let gathered = statuses(&installed);
+    let gathered = statuses(&installed, Detail::Full);
     state.summaries = Some(
         gathered
             .iter()
@@ -736,6 +825,43 @@ mod tests {
         assert!(!ui.busy);
         assert_eq!(ui.phrase_index, 0);
         assert!(ui.recent_regions.is_empty());
+    }
+
+    #[test]
+    fn a_frontend_that_never_says_its_panel_is_closed_gets_the_whole_panel() {
+        let ui: Ui = serde_json::from_str("{}").expect("an empty object is a valid UI state");
+        assert!(
+            !ui.closed,
+            "absent is open, which is what every older frontend means"
+        );
+        let closed: Ui = serde_json::from_str(r#"{"closed":true}"#).expect("closed");
+        assert!(closed.closed);
+    }
+
+    #[test]
+    fn a_write_that_cannot_land_leaves_nothing_staged() {
+        let dir = std::env::temp_dir().join(format!("tg-exit-node-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let path = dir.join("exit-node.json");
+        fs::create_dir_all(path.join("in-the-way")).expect("a directory where the file goes");
+        let next = RememberedExitNode {
+            provider: "tailscale".into(),
+            id: "nRouter".into(),
+            label: "router".into(),
+        };
+        write_exit_node(&path, &next);
+        let left: Vec<_> = fs::read_dir(&dir)
+            .expect("the cache directory")
+            .map(|entry| entry.expect("an entry").file_name())
+            .collect();
+        assert_eq!(left, ["exit-node.json"], "a staged file was left behind");
+
+        fs::remove_dir_all(&path).expect("clear the way");
+        write_exit_node(&path, &next);
+        let stored: RememberedExitNode =
+            serde_json::from_str(&fs::read_to_string(&path).expect("written")).expect("valid");
+        assert_eq!(stored, next);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

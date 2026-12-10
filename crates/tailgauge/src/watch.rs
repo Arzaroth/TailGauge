@@ -181,7 +181,8 @@ fn fingerprint(providers: &[&ProviderDescriptor]) -> Vec<Option<String>> {
     providers
         .iter()
         .map(|provider| {
-            let raw = crate::gather::status_output(provider)?;
+            let raw =
+                crate::gather::status_output(provider, tailgauge_core::providers::Detail::Light)?;
             Some(fingerprint_of_status(&provider.backend.parse_status(&raw)))
         })
         .collect()
