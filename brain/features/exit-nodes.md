@@ -63,8 +63,10 @@ is read in full once
 - The memory is one entry, keyed by provider and node id: a node renamed in
   the admin console keeps its old name in a closed panel until the next full
   one.
-- The file is staged and renamed into place; a write that fails leaves
-  nothing staged (`a_write_that_cannot_land_leaves_nothing_staged`). With no
+- The file is staged and renamed into place; a write that fails removes
+  the staged file, best effort: a removal that fails too is ignored and
+  leaves it behind (`a_write_that_cannot_land_leaves_nothing_staged` covers
+  the removal that succeeds). With no
   entry for that node the next closed poll reads in full again; an entry it
   already had keeps its old name and the poll stays light.
 - A name is remembered only for the node the status names: Mullvad's rows
@@ -73,6 +75,8 @@ is read in full once
   checks the current row's addresses against the status's `ExitNodeStatus`
   ones
   (`a_name_read_after_the_status_is_kept_only_for_the_node_the_status_names`).
+  A status with an exit node id but no addresses has nothing to compare, so
+  the check passes and the current row's name is remembered unchecked.
 
 ## Setting one
 

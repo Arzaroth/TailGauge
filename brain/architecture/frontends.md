@@ -172,7 +172,9 @@ that test existed.
   other submenu is a placeholder until first opened (`_fillSubmenu`).
   The menu rebuilds only when `_signatureOf(panel)`
   changes; typing filters by hiding rows (`_applySearch`), never by
-  rebuilding. A redraw (`_applyRow`) refreshes each item's `_row`, and every
+  rebuilding the menu. The machine search is the exception within its
+  section: a new machine query destroys the machine items built and fills a
+  new batch of its matches (`_fillMachines`). A redraw (`_applyRow`) refreshes each item's `_row`, and every
   click, copy and send reads it: a network joined or left keeps its id, so a
   click bound to the row it was built from left it again
   (`a_gnome_click_acts_on_the_row_as_it_is_now`). `_syncHeader` mirrors `toggleChecked` onto the switch with its
