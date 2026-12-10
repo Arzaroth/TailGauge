@@ -1255,7 +1255,12 @@ fn a_rename_without_the_profile_lock_runs_nothing() {
 #[test]
 fn a_login_left_waiting_does_not_hold_the_switch() {
     let machine = Machine::with(&["tailscale-login"]);
-    let mut up = machine.command(&["ctl", "up"]).spawn().expect("up starts");
+    let mut up = machine
+        .command(&["ctl", "up"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .expect("up starts");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
     while !machine.home.join("waiting").exists() {
         assert!(
