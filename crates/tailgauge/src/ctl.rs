@@ -393,7 +393,8 @@ fn requested_node(target: &str) -> &str {
 /// back, and a switch or an exit node landing in between would act on the
 /// wrong profile: every frontend runs these through here, so they queue here.
 /// Without a lock the command still runs: it is one more race, not a reason
-/// to refuse the user.
+/// to refuse the user. A rename is the exception, since it is the one that
+/// borrows a profile and could name the wrong one.
 fn profile_lock(provider: &ProviderDescriptor) -> Option<File> {
     let path = state::cache_dir(&TAILGAUGE).join(format!("profile-{}.lock", provider.id));
     fs::create_dir_all(path.parent()?).ok()?;
@@ -435,7 +436,11 @@ pub fn rename_account(provider: &ProviderDescriptor, account_id: &str, name: &st
     let Some(set) = provider.backend.rename_account(name) else {
         return Outcome::Failed(format!("{} has no profiles to rename", provider.label));
     };
-    let _lock = profile_lock(provider);
+    let Some(_lock) = profile_lock(provider) else {
+        return Outcome::Failed(format!(
+            "could not take the profile lock, so {account_id} was not renamed"
+        ));
+    };
     let selected = selected_account(provider);
     match rename_in_turn(provider, account_id, &selected, &set, &mut |argv| {
         proc::run_quiet(&argv[0], &argv[1..])
