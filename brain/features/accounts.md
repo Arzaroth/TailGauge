@@ -52,14 +52,19 @@ a dash is not read as a flag. Each desktop holds the draft above the row
 (`renameDraft` on the panel, `_rename` on the GNOME indicator, `renaming` in
 the TUI), so a poll that redraws or rebuilds the row puts it back, and a row
 that goes away closes its editor. GNOME keeps the row a plain item, so a
-click still switches, and opens the editor as a row of its own beneath it;
-only its first opening selects the name, so a rebuild mid-typing leaves the
-cursor at the end of the draft. In the TUI, Ctrl-C quits from the editor.
+click still switches, and opens the editor as a row of its own beneath it.
+On every desktop only the rename's first opening selects the name
+(`renameFresh` on the QML panels), so a rebuild or a row moving to another
+delegate mid-typing leaves the cursor at the end of the draft. Omarchy also
+releases its queue when the rename's `Process` fails to start, which
+Quickshell reports by `running` alone, never `exited`. In the TUI, Ctrl-C quits from the editor.
 
 `ctl rename-account` (`ctl::rename_account`, `rename_in_turn`):
 
-- Trims the name and refuses a blank one, one holding a control character
-  (a newline, an escape), or an empty id, before anything runs. A provider
+- Refuses a blank name, one holding a control character anywhere, even at
+  an end trimming would remove (a newline, an escape), an empty id, or one
+  starting with `-` (`tailscale switch --list` succeeds without switching),
+  before anything runs, then trims the name. A provider
   without `rename_account()` is refused the same way.
 - Reads the selected profile from `accounts()`. `tailscale set
   --nickname=NAME` names only that one, so for the selected profile that is
@@ -75,12 +80,15 @@ cursor at the end of the draft. In the TUI, Ctrl-C quits from the editor.
 **The profile lock.** `switch-account`, `exit-node`, `rename-account`, `up`,
 `down` and `toggle` each hold `profile-<provider>.lock` in the cache
 directory while they run (`ctl::profile_lock`, a blocking `flock`; `toggle`
-holds it across its read and its change). A switch, an exit node or the
+holds it across its read and its change). An unattended `up` lets go once
+the login URL is out, so a login left waiting in the browser holds nothing.
+A switch, an exit node or the
 header switch asked from any surface while a rename is away on another
 profile waits for it to come back instead of landing in between, where it
 would act on the wrong profile or be undone by the switch back
 ([decision 0011](../decisions.md#0011-profile-changes-queue-on-a-lock-in-ctl)).
-Without a lock (no cache directory) the command still runs.
+Without a lock (no cache directory) the command still runs, except a rename,
+which refuses: it is the one that borrows a profile.
 
 ## The operator offer
 

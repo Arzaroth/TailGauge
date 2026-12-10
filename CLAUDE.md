@@ -222,9 +222,14 @@ back, reporting the first failure. See `brain/features/accounts.md`.
   `down` and `toggle` hold `profile-<provider>.lock` in the cache directory,
   so the second waits. A flock is per open file, so a command holding it
   never calls another that takes it (`toggle` calls the `_holding_the_lock`
-  halves).
+  halves). An unattended `up` lets go once its login URL is out: held to
+  the end, a login left in the browser kept `down` waiting on the user
+  (found in review). A rename that cannot take the lock refuses rather than
+  borrow a profile unguarded.
   `a_switch_asked_while_a_rename_is_away_waits_for_it_to_come_back`,
-  `the_switch_flipped_while_a_rename_is_away_waits_for_it_to_come_back`.
+  `the_switch_flipped_while_a_rename_is_away_waits_for_it_to_come_back`,
+  `a_login_left_waiting_does_not_hold_the_switch`,
+  `a_rename_without_the_profile_lock_runs_nothing`.
 - **The name is one argv element after `--`**, never a shell line, and the
   editor draws from a draft held above the row, or a poll's redraw takes what
   was typed. `every_frontend_renames_a_connection_and_keeps_the_draft_across_a_redraw`.

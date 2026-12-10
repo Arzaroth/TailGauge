@@ -44,8 +44,8 @@ exist.
 | `q`, Ctrl-C | quit |
 
 These are not the desktop letters: `s` and `d` move rather than send or copy,
-and `t`, `c`, `n` do nothing ([keyboard.md](keyboard.md)); `e` is the one
-letter both share. Enter on a copy row
+and `t`, `c`, `n` do nothing ([keyboard.md](keyboard.md)); `e` and `r` are
+the letters both share. Enter on a copy row
 copies its first copy option's value.
 
 ## How it runs
