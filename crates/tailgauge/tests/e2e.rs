@@ -95,6 +95,7 @@ impl Machine {
                          i=0\n\
                          while [ ! -e \"$HOME/opened\" ] && [ $i -lt 50 ]; do /bin/sleep 0.1; i=$((i+1)); done\n\
                          [ -e \"$HOME/opened\" ] && : > \"$HOME/opened-while-waiting\" ;;\n\
+                     down) : > \"$HOME/down\" ;;\n\
                      status) /bin/cat '{f}/status.json' ;;\n\
                      *) exit 1 ;;\nesac\n",
                     f = fixtures().display()
@@ -1271,7 +1272,12 @@ fn a_login_left_waiting_does_not_hold_the_switch() {
     }
 
     let started = std::time::Instant::now();
-    machine.run(&["ctl", "down"]);
+    let (code, _, stderr) = machine.run(&["ctl", "down"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(
+        machine.home.join("down").exists(),
+        "down never reached the CLI"
+    );
     assert!(
         started.elapsed() < std::time::Duration::from_secs(3),
         "down waited {:?} on a login nobody finished",
