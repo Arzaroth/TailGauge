@@ -22,10 +22,11 @@ All notable changes to this project are documented here.
 
 ### Changed
 
-- A profile switch, an exit-node change, a rename and turning Tailscale on or
-  off now wait for each other instead of overlapping, whichever surface or key
-  binding asked for them, so nothing lands on the profile a rename has
-  borrowed for a moment.
+- **Profile changes no longer overlap.** A profile switch, an exit-node
+  change, a rename and turning Tailscale on or off now wait for each other
+  instead of overlapping, whichever surface or key binding asked for them,
+  so nothing lands on the profile a rename has borrowed for a moment. A
+  login left waiting in the browser does not hold the others up.
 
 ### Fixed
 
