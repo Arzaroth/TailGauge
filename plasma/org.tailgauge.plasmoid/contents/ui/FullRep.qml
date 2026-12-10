@@ -30,6 +30,7 @@ Item {
     property string renamingAccountId: ""
     property string renameDraft: ""
     property string renameOriginal: ""
+    property bool renameFresh: false
 
     // Everything the panel shows is decided by the binary: which sections
     // exist, their order, their rows, every label, and the cursor's traversal
@@ -284,6 +285,7 @@ Item {
         renameOriginal = renameValueOf(row)
         renameDraft = String(row.label || "")
         renamingAccountId = String(row.payload.id || "")
+        renameFresh = true
         renamingRowId = String(row.id)
     }
 
@@ -298,6 +300,7 @@ Item {
         renamingAccountId = ""
         renameDraft = ""
         renameOriginal = ""
+        renameFresh = false
         full.forceActiveFocus()
     }
 
@@ -665,7 +668,8 @@ Item {
                                 onTextChanged: if (rowGroup.isRenaming) full.renameDraft = text
                                 onVisibleChanged: if (visible) Qt.callLater(() => {
                                     renameField.forceActiveFocus()
-                                    renameField.selectAll()
+                                    if (full.renameFresh) renameField.selectAll()
+                                    full.renameFresh = false
                                 })
                                 Component.onCompleted: if (visible) Qt.callLater(() => renameField.forceActiveFocus())
                                 Keys.onPressed: (event) => {

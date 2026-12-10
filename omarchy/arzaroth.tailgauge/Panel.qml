@@ -28,6 +28,7 @@ Panel {
   property string renamingAccountId: ""
   property string renameDraft: ""
   property string renameOriginal: ""
+  property bool renameFresh: false
   property int phraseIndex: 0
 
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
@@ -277,6 +278,7 @@ Panel {
     renameOriginal = renameValueOf(row)
     renameDraft = String(row.label || "")
     renamingAccountId = String(row.payload.id || "")
+    renameFresh = true
     renamingRowId = String(row.id)
   }
 
@@ -291,6 +293,7 @@ Panel {
     renamingAccountId = ""
     renameDraft = ""
     renameOriginal = ""
+    renameFresh = false
     if (opened) keyCatcher.forceActiveFocus()
   }
 
@@ -837,7 +840,8 @@ Panel {
                     onTextChanged: if (rowGroup.isRenaming) root.renameDraft = text
                     onVisibleChanged: if (visible) Qt.callLater(function () {
                       renameField.forceActiveFocus()
-                      renameField.selectAll()
+                      if (root.renameFresh) renameField.selectAll()
+                      root.renameFresh = false
                     })
                     Component.onCompleted: if (visible)
                       Qt.callLater(function () { renameField.forceActiveFocus() })
