@@ -91,6 +91,7 @@ impl Machine {
                     "#!/bin/sh\ncase \"$1\" in\n\
                      up) echo 'To authenticate, visit:' >&2\n\
                          echo '\thttps://login.tailscale.com/a/e2e' >&2\n\
+                         : > \"$HOME/waiting\"\n\
                          i=0\n\
                          while [ ! -e \"$HOME/opened\" ] && [ $i -lt 50 ]; do /bin/sleep 0.1; i=$((i+1)); done\n\
                          [ -e \"$HOME/opened\" ] && : > \"$HOME/opened-while-waiting\" ;;\n\
@@ -1229,4 +1230,47 @@ fn the_switch_flipped_while_a_rename_is_away_waits_for_it_to_come_back() {
             "{asked} landed on the profile the rename borrowed"
         );
     }
+}
+
+#[test]
+fn a_profile_id_that_reads_as_an_option_renames_nothing() {
+    let machine = Machine::with(&["tailscale-profiles"]);
+    let (code, _, stderr) = machine.run(&["ctl", "rename-account", "--", "--list", "Home"]);
+    assert_ne!(code, 0);
+    assert!(stderr.contains("is not a profile"), "{stderr}");
+    assert_eq!(machine.profile_calls(), Vec::<String>::new());
+}
+
+#[test]
+fn a_rename_without_the_profile_lock_runs_nothing() {
+    let machine = Machine::with(&["tailscale-profiles"]);
+    std::fs::write(machine.home.join("cache"), "").expect("a cache that is not a directory");
+    let (code, _, stderr) = machine.run(&["ctl", "rename-account", "bbbb", "--", "Home"]);
+    assert_ne!(code, 0);
+    assert!(stderr.contains("profile lock"), "{stderr}");
+    assert_eq!(machine.profile_calls(), Vec::<String>::new());
+    assert_eq!(machine.selected(), "aaaa");
+}
+
+#[test]
+fn a_login_left_waiting_does_not_hold_the_switch() {
+    let machine = Machine::with(&["tailscale-login"]);
+    let mut up = machine.command(&["ctl", "up"]).spawn().expect("up starts");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
+    while !machine.home.join("waiting").exists() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the login never got going"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+
+    let started = std::time::Instant::now();
+    machine.run(&["ctl", "down"]);
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(3),
+        "down waited {:?} on a login nobody finished",
+        started.elapsed()
+    );
+    let _ = up.wait();
 }

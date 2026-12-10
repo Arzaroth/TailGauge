@@ -848,6 +848,16 @@ mod tests {
     }
 
     #[test]
+    fn a_profile_id_that_reads_as_an_option_is_refused_before_anything_runs() {
+        for id in ["--list", "-h"] {
+            assert_eq!(
+                why(rename_account(tailscale(), id, "Home")),
+                format!("{id} is not a profile")
+            );
+        }
+    }
+
+    #[test]
     fn a_name_with_a_control_character_is_refused_before_anything_runs() {
         for name in [
             "home\nlab",
@@ -855,6 +865,8 @@ mod tests {
             "home\tlab",
             "\u{1b}[31mred",
             "nul\0",
+            "Home\n",
+            "\tHome",
         ] {
             assert_eq!(
                 why(rename_account(tailscale(), "aaaa", name)),
