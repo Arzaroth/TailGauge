@@ -420,6 +420,9 @@ pub fn rename_account(provider: &ProviderDescriptor, account_id: &str, name: &st
     if account_id.is_empty() {
         return Outcome::Failed("no profile to rename".into());
     }
+    if account_id.starts_with('-') {
+        return Outcome::Failed(format!("{account_id} is not a profile"));
+    }
     if name.trim().is_empty() {
         return Outcome::Failed(format!("{account_id} needs a name that is not blank"));
     }
