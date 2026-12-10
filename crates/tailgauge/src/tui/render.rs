@@ -269,8 +269,9 @@ fn pane(frame: &mut Frame, area: Rect, app: &App) {
 /// The rows `[start, end)` a list `height` lines tall shows with `selected`
 /// in sight.
 fn visible_window(len: usize, height: usize, selected: Option<usize>) -> (usize, usize) {
+    let height = height.max(1);
     let start = selected.map_or(0, |row| (row + 1).saturating_sub(height));
-    (start, len.min(start + height.max(1)))
+    (start, len.min(start + height))
 }
 
 fn line<'a>(row: &'a PanelRow, app: &App) -> Line<'a> {
