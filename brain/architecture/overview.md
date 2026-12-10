@@ -63,7 +63,8 @@ TUI (tui.rs)  calls gather::panel_state + panel_spec in-process on a worker thre
 - `gather::panel_state` probes every provider in `PROVIDERS` with
   `selvedge::proc::has`, runs `status --json` for **every installed** provider at
   once (the bar describes the machine, not the view; light, without peers,
-  when the frontend says its panel is `closed`), then fills the active
+  when the frontend says its panel is `closed`, except NetBird, whose CLI has
+  no lighter read), then fills the active
   provider's peers, self row and exit nodes. Extras run only when the provider
   is running or has the accounts capability, and each only if the capability is
   there; a closed panel skips them. `watch` reads light too.
@@ -102,7 +103,9 @@ three desktops:
   `refresh-interval` (default 30, minimum 5), tightened to 3 s while the panel
   is on screen (the `attentive` flag, which parity requires every frontend to
   set). A closed panel's poll sends `closed: true` and gets a light answer
-  (bar and header, no machines, no extras); opening asks for the whole panel
+  (bar and header, no machines, no extras), unless the exit node in use has
+  no remembered name, which is read in full
+  ([exit nodes](../features/exit-nodes.md#in-the-bar)); opening asks for the whole panel
   at once, and a light answer is never drawn on an open panel
   ([decision 0013](../decisions.md#0013-a-closed-panel-is-read-light-and-the-core-says-so)).
 - **Settle.** 600 ms after any command finishes, one more refresh (GNOME also

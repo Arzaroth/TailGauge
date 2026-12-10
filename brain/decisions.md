@@ -239,7 +239,7 @@ an older frontend, which never sends the flag, correct rather than empty.
 - *Keep the last full machine list in each frontend*, as upstream Omarchy
   does: three copies of a rule about which answer replaces which list, and a
   panel that shows a stale list as current.
-- *`closed: false` as the default*: a frontend that never sends it, or sends
+- *`closed: true` as the default*: a frontend that never sends it, or sends
   it late, would draw an empty machine list on an open panel.
 - *Read the exit node's name with `tailscale whois`*: another parser and CLI
   call per poll for one label. The name the last full panel gave the node is

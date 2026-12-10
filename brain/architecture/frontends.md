@@ -166,7 +166,10 @@ that test existed.
   `_fillMachinesNearEnd`, on the scroll adjustment's `value` and `upper`,
   queues `_fillMachines` on idle as the view nears the end, a rebuild keeps
   the count already built, and a search builds what it needs to show its
-  matches. A submenu is a placeholder until first opened (`_fillSubmenu`).
+  matches. A poll that changes which machines the query leaves, so the rows
+  built are no longer its first ones, rebuilds as many as were built
+  (`builtPrefixHolds`). The Mullvad picker is filled as it is built; every
+  other submenu is a placeholder until first opened (`_fillSubmenu`).
   The menu rebuilds only when `_signatureOf(panel)`
   changes; typing filters by hiding rows (`_applySearch`), never by
   rebuilding. A redraw (`_applyRow`) refreshes each item's `_row`, and every

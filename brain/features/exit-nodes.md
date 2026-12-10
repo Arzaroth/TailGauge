@@ -64,8 +64,15 @@ is read in full once
   the admin console keeps its old name in a closed panel until the next full
   one.
 - The file is staged and renamed into place; a write that fails leaves
-  nothing staged (`a_write_that_cannot_land_leaves_nothing_staged`), and the
-  next closed poll reads in full again.
+  nothing staged (`a_write_that_cannot_land_leaves_nothing_staged`). With no
+  entry for that node the next closed poll reads in full again; an entry it
+  already had keeps its old name and the poll stays light.
+- A name is remembered only for the node the status names: Mullvad's rows
+  come from a read after the status, and a switch between the two would file
+  one node's name under the other's id. `exit_node_label_matches_status`
+  checks the current row's addresses against the status's `ExitNodeStatus`
+  ones
+  (`a_name_read_after_the_status_is_kept_only_for_the_node_the_status_names`).
 
 ## Setting one
 
@@ -93,7 +100,7 @@ active region only.
 ## Sources
 
 - `crates/tailgauge-core/src/exit_nodes.rs` (`parse_exit_node_list`, `mullvad_region_options`, `mullvad_region_key`, `recent_mullvad_nodes`, `mullvad_region_node`, `push_recent_mullvad`, `mullvad_region_search_key`)
-- `crates/tailgauge-core/src/panel.rs` (`exit_nodes_section`, `exit_node_rows`, `exit_node_row`, `exit_node_target`, `peer_address`)
+- `crates/tailgauge-core/src/panel.rs` (`exit_nodes_section`, `exit_node_rows`, `exit_node_row`, `exit_node_target`, `peer_address`, `exit_node_in_use`, `exit_node_label_matches_status`), `crates/tailgauge/src/gather.rs` (`remember_exit_node`)
 - `crates/tailgauge/src/ctl.rs` (`exit_node`, `target_of`, `requested_node`), `crates/tailgauge/src/tailscale.rs` (`current_exit_node`)
 - `gnome/tailgauge@arzaroth.github.io/provider.ts` (`rememberMullvadRegion`, `setExitNode`), `plasma/org.tailgauge.plasmoid/contents/ui/main.qml` (`persistRecentMullvad`), `omarchy/arzaroth.tailgauge/Panel.qml`
 - `crates/tailgauge-core/tests/fixtures/exit-nodes.txt`, `crates/tailgauge-core/tests/specification.rs` (`exit_nodes_list_the_tailnet_then_recents_then_the_picker`, `the_picker_keys_every_region_and_carries_the_message_for_an_empty_result`), `crates/tailgauge/tests/e2e.rs` (`a_row_hands_its_own_payload_back_to_set_an_exit_node`)
