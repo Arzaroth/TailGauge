@@ -402,4 +402,10 @@ mod tests {
         assert_eq!(visible_window(3, 20, Some(2)), (0, 3));
         assert_eq!(visible_window(0, 20, None), (0, 0));
     }
+
+    #[test]
+    fn a_pane_with_no_height_keeps_the_selection_in_its_window() {
+        assert_eq!(visible_window(10, 0, Some(5)), (5, 6));
+        assert_eq!(visible_window(10, 0, None), (0, 1));
+    }
 }
