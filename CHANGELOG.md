@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Omarchy shell no longer warns about the plugin folder.** The plugin
+  ships its own `qmldir`, so Quickshell stops logging that the folder is outside
+  its config folder.
+
 ## [0.12.0]
 
 ### Added
