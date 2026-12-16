@@ -1,26 +1,30 @@
 #!/usr/bin/env bash
-set -e
-shopt -s globstar nullglob
-files=(build/org.tailgauge.plasmoid/contents/ui/*.qml build/arzaroth.tailgauge/*.qml)
-if [[ ${#files[@]} -eq 0 ]]; then
-  echo "no QML found - the glob has gone stale" >&2
+set -euo pipefail
+shopt -s nullglob
+plasma=(build/org.tailgauge.plasmoid/contents/ui/*.qml)
+omarchy=(build/arzaroth.tailgauge/*.qml)
+if (( ${#plasma[@]} == 0 || ${#omarchy[@]} == 0 )); then
+  echo "Both the Plasma and Omarchy builds must contain QML files" >&2
   exit 1
 fi
-# Every Plasma, Kirigami and Quickshell import is unresolvable here, and some
-# qmllint builds exit non-zero on those warnings while others exit 0.
-# So the exit code is not the signal: a `[syntax]` diagnostic is. That
-# is the failure that actually ships, since a plasmoid with a syntax
-# error loads as a blank panel.
-set +e
-out=$(/usr/lib/qt6/bin/qmllint "${files[@]}" 2>&1)
-status=$?
-set -e
+
+lint=
+for candidate in qmllint6 /usr/lib/qt6/bin/qmllint qmllint; do
+  if version=$("$candidate" --version 2>/dev/null) && [[ $version == *" 6."* ]]; then
+    lint=$candidate
+    break
+  fi
+done
+if [[ -z $lint ]]; then
+  echo "Install the Qt 6 declarative tools for qmllint" >&2
+  exit 1
+fi
+
+# Some Qt releases return 1 for unavailable desktop imports on CI.
+status=0
+out=$("$lint" "${plasma[@]}" "${omarchy[@]}" 2>&1) || status=$?
 echo "$out"
-if [[ $status -eq 126 || $status -eq 127 ]]; then
-  echo "::error::qmllint could not be run (exit $status)"
-  exit 1
-fi
-if grep -q '\[syntax\]' <<<"$out"; then
-  echo "::error::QML syntax error - see the [syntax] diagnostics above"
+if (( status > 1 )) || grep -q '\[syntax\]' <<<"$out" || { (( status == 1 )) && ! grep -qi 'warning:' <<<"$out"; }; then
+  echo "QML validation failed (exit $status)" >&2
   exit 1
 fi
