@@ -95,6 +95,9 @@ jobs:
       - name: Build
         run: scripts/build.sh
 
+      - name: Test QML lint diagnostics
+        run: tests/qml/lint.sh
+
       - name: Lint QML
         run: .repo/check-qml
 
