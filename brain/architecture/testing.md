@@ -152,6 +152,10 @@ ShellCheck and executable modes on scripts, gate tasks, repository helpers and t
 QML syntax, built extension, manifests, versions and settings schemas, then
 exercise the GNOME and QML frontends. Linux CI enforces at least 85% Rust line coverage across the workspace. Raise the floor toward 98% as coverage improves.
 
+The gate fails if the branch has no commits beyond the comparison base.
+On a fork, fetch the upstream target and set `BASE_REF` to that ref.
+For a full scan without a branch diff, use `mise run audit`.
+
 PRs check mapped contracts and compare security findings with the merge base.
 `mise run audit` checks the full history for secrets and the current tree for
 security issues. It also lists source changes since each mapped page was edited.
