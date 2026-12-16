@@ -8,24 +8,24 @@ Install the frontend dependencies with `pnpm install --frozen-lockfile`.
 Use `mise run check` while editing. Run `BASE_REF=origin/master mise run gate`
 on committed work with full Git history. It runs the checks, Rust tests with
 coverage, documentation checks and security scans against the merge base.
-Linux also runs the desktop build and frontend harnesses and enforces the
-coverage floor. Run `mise run audit` for the full security and documentation audit.
+The helper checks run Bash syntax checks, ShellCheck and executable-bit checks.
+On Linux the gate also verifies the systemd unit, runs the desktop build,
+checks the built assets, runs both frontend harnesses and enforces the 85%
+line coverage floor. Run `mise run audit` for the full security and documentation audit.
 
 | CI job | Steps |
 | --- | --- |
 | `binary` (x86_64 on `ubuntu-latest`, aarch64 on `ubuntu-24.04-arm`) | `cargo fmt --check`; `cargo clippy --all-targets --locked -- -D warnings`; `cargo test --locked` |
 | `frontends` | `pnpm install --frozen-lockfile`; `scripts/build.sh`; `qmllint` over `build/org.tailgauge.plasmoid/contents/ui/*.qml build/arzaroth.tailgauge/*.qml` (a `[syntax]` line fails, the exit code does not); `pnpm typecheck`; `tests/qml/run.sh`; `node --import ./tests/gnome/register.js --test 'tests/gnome/**/*.test.js'`; `node --input-type=module --check` per built extension `.js`; JSON parse of every manifest; `glib-compile-schemas --strict --dry-run` on the gschema and an XML parse of Plasma's `main.xml`; the four versions agree (plasmoid `KPlugin.Version`, GNOME `version-name`, Omarchy `version`, `Cargo.toml`) |
 | `helpers` | `bash -n`, `shellcheck --severity=warning` and an executable-bit check on `scripts/*.sh scripts/compat/*`; `systemd-analyze verify --user` on the Taildrop unit (only a parse error fails) |
+| `coverage` | `.repo/coverage` runs the Rust workspace with the 85% Linux line floor |
 
-- The QML lint, the GNOME extension check, the manifest check and the shell
-  syntax check fail on an empty glob ("the glob has gone stale"). The helpers
-  job's ShellCheck and "scripts are executable" steps have no such guard: under
-  `nullglob` an empty match passes them silently.
+- The QML, extension, manifest and helper checks fail when their input list is empty.
 - Not in CI, run by hand: `tests/gnome/shell/run.sh --gnome 45` and
   `--gnome 50` whenever `extension.ts` changed, since nothing else loads it
   ([architecture/testing.md](architecture/testing.md)).
-- `qmllint`, `qml` and `shellcheck` are often missing locally; say which step
-  was skipped rather than implying it passed.
+- Run `mise install` for the pinned tools, including ShellCheck. On Linux,
+  install Qt 6 declarative tools, the QML runtime, GLib tools and systemd-analyze.
 
 ## Build and install
 
@@ -77,7 +77,7 @@ unit, and only then deletes itself. It also answers `--json` with
 The `release` skill is the procedure. Semver, pre-1.0: minor for a new way to
 use the thing, patch for fix-only. Steps: docs sweep (`CHANGELOG.md`
 `[Unreleased]`, `README.md`, `omarchy/arzaroth.tailgauge/README.md`, committed
-first as `[master] docs: ...`), bump, gate, `[master] chore(release): x.y.z`,
+first as `[master] docs: ...`), bump, `[master] chore(release): x.y.z`, gate,
 annotated `vx.y.z` tag, push, watch `release.yml`. A pushed tag is never moved:
 a failure inside the tagged tree costs a patch release; one outside it re-runs
 with `gh workflow run release.yml -f tag=vx.y.z`.
@@ -140,7 +140,7 @@ Omarchy needs `omarchy-restart-shell` for QML edits.
 
 ## Sources
 
-- `.github/workflows/ci.yml` (jobs `binary`, `frontends`, `helpers`), `.github/workflows/release.yml`
+- `.github/workflows/ci.yml` (jobs `binary`, `frontends`, `helpers`, `coverage`), `.github/workflows/release.yml`
 - `scripts/build.sh`, `scripts/install.sh`, `scripts/compat/tailgauge-update`, `systemd/tailgauge-receive.service`
 - `.claude/skills/release/SKILL.md`, `.claude/skills/feature-treatment/SKILL.md`, `.claude/skills/upstream-check/SKILL.md`, `.claude/skills/upstream-check/BASELINES.md`
 - `crates/tailgauge/src/project.rs` (distribution tests), `README.md` (Development)

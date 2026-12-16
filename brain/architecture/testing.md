@@ -136,7 +136,10 @@ test could see it. Run at 45 and 50 after any
 
 Run `mise run check` during development. Run `mise run gate` on committed
 changes after fetching the target branch. Set `BASE_REF` for a non-default
-target. Run `pnpm install --frozen-lockfile` first. On Linux the gate drives the GNOME and QML frontends, including schema validation. Linux CI enforces at least 85% Rust line coverage across the workspace. Raise the floor toward 98% as coverage improves.
+target. Run `pnpm install --frozen-lockfile` first. The local gate and CI share helper checks for shell syntax,
+ShellCheck and executable modes. On Linux they also check the systemd unit,
+QML syntax, built extension, manifests, versions and settings schemas, then
+exercise the GNOME and QML frontends. Linux CI enforces at least 85% Rust line coverage across the workspace. Raise the floor toward 98% as coverage improves.
 
 PRs check mapped contracts and compare security findings with the merge base.
 `mise run audit` checks the full history for secrets and the current tree for
@@ -146,7 +149,8 @@ Review those candidates against the tests before changing the documentation.
 ## Sources
 
 [Gate](../../mise-tasks/gate), [project tests](../../.repo/test),
-[coverage](../../.repo/coverage), [security workflow](../../.github/workflows/baseline.yml),
+[helper checks](../../.repo/check-helpers), [asset checks](../../.repo/check-assets),
+[QML lint](../../.repo/check-qml), [coverage](../../.repo/coverage), [security workflow](../../.github/workflows/baseline.yml),
 [documentation checks](../../.repo/brain.py)
 
 - [`crates/tailgauge-core/tests/specification.rs`](../../crates/tailgauge-core/tests/specification.rs) (`fixture`, `NOW`), `crates/tailgauge-core/tests/fixtures/`

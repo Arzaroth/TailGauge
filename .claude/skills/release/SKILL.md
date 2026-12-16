@@ -56,47 +56,23 @@ Check nothing still carries the old version:
 git grep -n -F '<old x.y.z>' -- ':!CHANGELOG.md'
 ```
 
-## 4. Gate (local mirror of `.github/workflows/ci.yml`)
+## 4. Prepare the release checks
 
-Every step CI runs, in the same order. The release workflow runs none of the
-frontend or helper checks, so this is the last chance before the tag publishes.
-Run it in bash with `shopt -s globstar nullglob`; every line exits non-zero on
-failure.
+Use a Linux checkout with full history. Install the Qt 6 declarative tools,
+QML runtime, GLib tools and systemd-analyze. Fetch the base and install the
+pinned tools and frontend dependencies.
 
 ```bash
-# binary
-cargo fmt --check
-cargo clippy --all-targets --locked -- -D warnings
-cargo test --locked
-
-# frontends
-pnpm install --frozen-lockfile && pnpm build
-! /usr/lib/qt6/bin/qmllint build/org.tailgauge.plasmoid/contents/ui/*.qml build/arzaroth.tailgauge/*.qml 2>&1 | grep '\[syntax\]'
-pnpm typecheck
-tests/qml/run.sh
-node --import ./tests/gnome/register.js --test 'tests/gnome/**/*.test.js'
-fail=0; for f in build/tailgauge@arzaroth.github.io/*.js; do node --input-type=module --check <"$f" || fail=1; done; (( !fail ))
-fail=0; for f in gnome/**/metadata.json plasma/**/metadata.json omarchy/**/manifest.json; do node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$f" || fail=1; done; (( !fail ))
-glib-compile-schemas --strict --dry-run gnome/tailgauge@arzaroth.github.io/schemas
-python3 -c "import xml.dom.minidom, sys; xml.dom.minidom.parse(sys.argv[1])" plasma/org.tailgauge.plasmoid/contents/config/main.xml
-fail=0; for v in "$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)" \
-  "$(node -p 'require("./plasma/org.tailgauge.plasmoid/metadata.json").KPlugin.Version')" \
-  "$(node -p 'require("./gnome/tailgauge@arzaroth.github.io/metadata.json")["version-name"]')" \
-  "$(node -p 'require("./omarchy/arzaroth.tailgauge/manifest.json").version')"; do
-  [[ $v == x.y.z ]] || { echo "declares $v, not x.y.z"; fail=1; }
-done; (( !fail ))
-
-# helpers
-fail=0; for f in scripts/*.sh scripts/compat/*; do bash -n "$f" && [[ -x $f ]] || { echo "FAIL $f"; fail=1; }; done; (( !fail ))
-shellcheck --severity=warning scripts/*.sh scripts/compat/*
-! systemd-analyze verify --user systemd/tailgauge-receive.service 2>&1 | grep -iE 'Unknown (key|section)|Failed to parse'
+git fetch origin master
+mise install
+pnpm install --frozen-lockfile
 ```
 
-`qmllint` and the `qml` runtime (Qt 6 declarative dev tools) and `shellcheck`
-are often not installed: say which step was skipped rather than implying it
-passed.
+Run the gate on the release commit in step 5. It runs the shared helper and
+frontend checks from CI, Rust coverage, documentation checks and security
+scans. A failed gate stops the release before tagging.
 
-Not in CI, so not in this list: if the GNOME extension changed since the last
+If the GNOME extension changed since the last
 tag, also run `tests/gnome/shell/run.sh --gnome 45` and `--gnome 50` (podman or
 docker). Nothing else loads `extension.js`.
 

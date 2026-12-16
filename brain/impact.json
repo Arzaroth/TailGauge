@@ -19,6 +19,8 @@
   "brain/architecture/testing.md": [
     ".github/workflows/ci.yml",
     ".repo/coverage",
+    ".repo/lint",
+    ".repo/check-*",
     ".repo/test"
   ]
 }
