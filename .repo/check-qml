@@ -31,19 +31,24 @@ done
 status=0
 out=$("$lint" "${plasma[@]}" "${config[@]}" "${omarchy[@]}" 2>&1) || status=$?
 echo "$out"
-if grep -qiE '(^[[:space:]]*(fatal )?error:|\[syntax\])' <<<"$out"; then
-  echo "QML validation reported errors" >&2
+if ! awk -v status="$status" '
+  {
+    sub(/^[[:space:]]*(qmllint6?:[[:space:]]*)?/, "")
+    line = tolower($0)
+    if (line ~ /^(fatal )?error:/) exit 1
+    if (line ~ /^(warning:|failed to |cannot |could not |unable to |unknown option|permission denied|no such file or directory)/ &&
+        line ~ /\[syntax\]|(failed to|cannot|could not|unable to) (open|read|load|access) |no such file or directory|permission denied|unknown option/) exit 1
+    if (line !~ /^warning:/) next
+    if (match(line, /failed to import +/)) {
+      module = substr($0, RSTART + RLENGTH)
+      sub(/[[:space:]].*$/, "", module)
+      sub(/[.]$/, "", module)
+      if (module !~ /^(org[.]kde[.](kirigami|plasma[.](components|configuration|core|extras|plasma5support|plasmoid))|qs[.](Commons|Ui)|Quickshell([.]Io)?)$/) exit 1
+      desktop = 1
+    } else if (status && line !~ /\[(import|incompatible-type|inheritance-cycle|missing-property|required|type-instantiated-recursively|unqualified|unresolved-type|use-proper-function)\]$|: var declaration in block scope is hoisted to function scope$/) exit 1
+  }
+  END { if (status && (!desktop || (status != 1 && status != 255))) exit 1 }
+' <<<"$out"; then
+  echo "QML validation failed (exit $status)" >&2
   exit 1
-fi
-if grep -qiE '(^|: )(failed to|cannot|could not|unable to) (open|read|load|access) |no such file or directory|permission denied|unknown option' <<<"$out"; then
-  echo "QML validation could not read its inputs or run correctly" >&2
-  exit 1
-fi
-if (( status != 0 )); then
-  desktop='(org[.]kde[.]|qs[.]|Quickshell([.[:space:]]|$))'
-  imports=$(grep -iE '^[[:space:]]*warning:.*failed to import ' <<<"$out" || true)
-  if (( status != 1 && status != 255 )) || [[ -z $imports ]] || grep -qivE "failed to import $desktop" <<<"$imports"; then
-    echo "QML validation failed (exit $status)" >&2
-    exit 1
-  fi
 fi
