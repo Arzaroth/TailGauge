@@ -6,6 +6,7 @@ if [[ $(uname -s) != Linux ]]; then
     exit 0
 fi
 scripts/build.sh
+.repo/check-qml
+.repo/check-assets
 node --import ./tests/gnome/register.js --test 'tests/gnome/**/*.test.js'
-glib-compile-schemas --strict --dry-run gnome/tailgauge@arzaroth.github.io/schemas
 tests/qml/run.sh

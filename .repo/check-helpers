@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -e
+set -eo pipefail
 shopt -s nullglob
 files=(scripts/*.sh scripts/compat/*)
 if [[ ${#files[@]} -eq 0 ]]; then
@@ -8,19 +8,17 @@ if [[ ${#files[@]} -eq 0 ]]; then
 fi
 for file in "${files[@]}"; do
   bash -n "$file"
-done
-
-shopt -s nullglob
-shellcheck --severity=warning scripts/*.sh scripts/compat/*
-
-shopt -s nullglob
-for file in scripts/*.sh scripts/compat/*; do
   if [[ ! -x $file ]]; then
-    echo "::error::$file is not executable - the installer copies the mode bits"
+    echo "$file is not executable" >&2
     exit 1
   fi
 done
+shellcheck --severity=warning "${files[@]}"
 
+if [[ $(uname -s) != Linux ]]; then
+  exit 0
+fi
+command -v systemd-analyze >/dev/null || { echo "systemd-analyze is required on Linux" >&2; exit 1; }
 out=$(systemd-analyze verify --user systemd/tailgauge-receive.service 2>&1 || true)
 echo "$out"
 if grep -qiE 'Unknown (key|section)|Failed to parse' <<<"$out"; then

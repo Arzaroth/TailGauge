@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 shopt -s globstar nullglob
 files=(build/tailgauge@arzaroth.github.io/*.js)
 if [[ ${#files[@]} -eq 0 ]]; then
@@ -10,7 +10,6 @@ for file in "${files[@]}"; do
   node --input-type=module --check <"$file"
 done
 
-shopt -s globstar nullglob
 files=(gnome/**/metadata.json plasma/**/metadata.json omarchy/**/manifest.json)
 if [[ ${#files[@]} -eq 0 ]]; then
   echo "no manifests found - the glob has gone stale" >&2
