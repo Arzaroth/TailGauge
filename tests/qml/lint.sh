@@ -27,7 +27,8 @@ for code in 0 1 255; do
   for module in qs.Comons org.kde.plasma.configuraton Quickshell.Ioo unrelated.module QtQuick.Shapes; do
     if MOCK_OUTPUT="$MOCK_OUTPUT"$'\n'"Warning: Failed to import $module. [import]" MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
   done
-  for diagnostic in 'qmllint: Unknown option test' 'Error: invalid configuration' 'Warning: bad QML [syntax]' 'Warning: main.qml:: Failed to open file main.qml [import]'; do
+  for diagnostic in 'main.qml: Permission denied' 'main.qml:3:1: Unexpected token [syntax]' \
+      'qmllint: Unknown option test' 'Error: invalid configuration' 'Warning: bad QML [syntax]' 'Warning: main.qml:: Failed to open file main.qml [import]'; do
     if MOCK_OUTPUT="$MOCK_OUTPUT"$'\n'"$diagnostic" MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
     grep -qF "$diagnostic" output
   done
