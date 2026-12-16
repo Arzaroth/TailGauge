@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 .repo/coverage
+if [[ $(uname -s) != Linux ]]; then
+    echo "Linux CI runs the desktop build and frontend harnesses."
+    exit 0
+fi
 scripts/build.sh
 node --import ./tests/gnome/register.js --test 'tests/gnome/**/*.test.js'
 glib-compile-schemas --strict --dry-run gnome/tailgauge@arzaroth.github.io/schemas
