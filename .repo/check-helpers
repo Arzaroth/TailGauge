@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -e
+shopt -s nullglob
+files=(scripts/*.sh scripts/compat/*)
+if [[ ${#files[@]} -eq 0 ]]; then
+  echo "no shell sources found - the glob has gone stale" >&2
+  exit 1
+fi
+for file in "${files[@]}"; do
+  bash -n "$file"
+done
+
+shopt -s nullglob
+shellcheck --severity=warning scripts/*.sh scripts/compat/*
+
+shopt -s nullglob
+for file in scripts/*.sh scripts/compat/*; do
+  if [[ ! -x $file ]]; then
+    echo "::error::$file is not executable - the installer copies the mode bits"
+    exit 1
+  fi
+done
+
+out=$(systemd-analyze verify --user systemd/tailgauge-receive.service 2>&1 || true)
+echo "$out"
+if grep -qiE 'Unknown (key|section)|Failed to parse' <<<"$out"; then
+  echo "::error::the unit file does not parse"
+  exit 1
+fi

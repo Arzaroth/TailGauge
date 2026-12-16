@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -e
+shopt -s globstar nullglob
+files=(build/tailgauge@arzaroth.github.io/*.js)
+if [[ ${#files[@]} -eq 0 ]]; then
+  echo "no extension sources found - the glob has gone stale" >&2
+  exit 1
+fi
+for file in "${files[@]}"; do
+  node --input-type=module --check <"$file"
+done
+
+shopt -s globstar nullglob
+files=(gnome/**/metadata.json plasma/**/metadata.json omarchy/**/manifest.json)
+if [[ ${#files[@]} -eq 0 ]]; then
+  echo "no manifests found - the glob has gone stale" >&2
+  exit 1
+fi
+for file in "${files[@]}"; do
+  node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$file"
+done
+
+glib-compile-schemas --strict --dry-run gnome/tailgauge@arzaroth.github.io/schemas
+python3 -c "import xml.dom.minidom, sys; xml.dom.minidom.parse(sys.argv[1])" \
+  plasma/org.tailgauge.plasmoid/contents/config/main.xml
+
+plasmoid=$(node -e 'process.stdout.write(require("./plasma/org.tailgauge.plasmoid/metadata.json").KPlugin.Version)')
+echo "plasmoid=$plasmoid"
+declare -A declared=(
+  [gnome/tailgauge@arzaroth.github.io/metadata.json]=$(node -e 'process.stdout.write(require("./gnome/tailgauge@arzaroth.github.io/metadata.json")["version-name"])')
+  [omarchy/arzaroth.tailgauge/manifest.json]=$(node -e 'process.stdout.write(require("./omarchy/arzaroth.tailgauge/manifest.json").version)')
+  [Cargo.toml]=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+)
+status=0
+for file in "${!declared[@]}"; do
+  echo "$file=${declared[$file]}"
+  if [[ ${declared[$file]} != "$plasmoid" ]]; then
+    echo "::error file=$file::declares '${declared[$file]}', but the plasmoid declares '$plasmoid'"
+    status=1
+  fi
+done
+exit $status
