@@ -33,7 +33,7 @@ out=$("$lint" "${plasma[@]}" "${config[@]}" "${omarchy[@]}" 2>&1) || status=$?
 echo "$out"
 if ! awk -v status="$status" '
   {
-    sub(/^[[:space:]]*(qmllint6?:[[:space:]]*)?/, "")
+    sub(/^(qmllint6?:[[:space:]]*)?/, "")
     located = sub(/^[^:]*[.]qml:([0-9]+:)*[[:space:]]*/, "")
     line = tolower($0)
     if (line ~ /^(fatal )?error:|\[syntax\][[:space:]]*$/) exit 1
