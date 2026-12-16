@@ -12,7 +12,7 @@ cat >qmllint6 <<'MOCK'
 #!/usr/bin/env bash
 if [[ $1 == --version ]]; then echo "qmllint 6.8.1"; exit 0; fi
 printf '%s\n' "$@" >inputs
-echo 'Warning: desktop import not found [import]'
+echo 'Warning: 3:1: Failed to import org.kde.plasma.core. Are your import paths set up properly? [import]'
 if [[ -f mixed ]]; then echo 'Error: invalid configuration'; fi
 exit "${MOCK_STATUS:-1}"
 MOCK
