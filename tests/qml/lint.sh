@@ -37,9 +37,11 @@ module = os.getenv("MODULE", "org.kde.plasma.core")
 warnings = [{"id": "import", "type": "warning", "message": f"Failed to import {module}. Are your import paths set up properly?"}]
 if case == "mixed" and path.name == "Widget.qml":
     warnings = []
-warnings.append({"id": "incompatible-type", "type": "warning", "message": "Type is a list. You cannot access concat from here."})
+warnings.append({"id": "incompatible-type", "line": 7, "column": 4, "type": "warning", "message": "Type is a list. You cannot access concat from here."})
 revision = 6
 if "LEGACY" in os.environ:
+    if case == "legacy-unknown":
+        warnings.append({"id": "unknown", "type": "warning", "message": "unexpected warning"})
     revision = 3
     for warning in warnings:
         del warning["id"]
@@ -72,7 +74,9 @@ for code in 1 255; do
   for diagnostic in unknown mixed; do
     if CASE=$diagnostic MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
   done
-  grep -qF 'Widget.qml' output
+  grep -qF 'Widget.qml:7:4: Type is a list. You cannot access concat from here. [incompatible-type]' output
+  if LEGACY=1 CASE=legacy-unknown MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
+  grep -qF 'unexpected warning' output
 done
 rm inputs
 ln -s missing build/arzaroth.tailgauge/Missing.qml
