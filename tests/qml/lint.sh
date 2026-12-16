@@ -28,9 +28,16 @@ for code in 0 1 255; do
   done
 done
 for code in 1 255; do
+  if MOCK_OUTPUT="$MOCK_OUTPUT"$'\nWarning: Failed to import unrelated.module [import]' MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
   for diagnostic in '' 'Warning: unqualified access' 'Warning: Failed to import unrelated.module [import]'; do
     if MOCK_OUTPUT="$diagnostic" MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
   done
 done
+rm inputs
+ln -s missing build/arzaroth.tailgauge/Missing.qml
+if "$check" >output 2>&1; then exit 1; fi
+grep -qF 'Cannot read QML file' output
+test ! -e inputs
+rm build/arzaroth.tailgauge/Missing.qml
 rm build/org.tailgauge.plasmoid/contents/ui/Main.qml
 if "$check" >output 2>&1; then exit 1; fi
