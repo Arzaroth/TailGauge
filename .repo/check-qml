@@ -34,11 +34,12 @@ echo "$out"
 if ! awk -v status="$status" '
   {
     sub(/^[[:space:]]*(qmllint6?:[[:space:]]*)?/, "")
+    located = sub(/^[^:]*[.]qml:([0-9]+:)*[[:space:]]*/, "")
     line = tolower($0)
     if (line ~ /^(fatal )?error:/) exit 1
-    if (line ~ /^(warning:|failed to |cannot |could not |unable to |unknown option|permission denied|no such file or directory)/ &&
+    if ((located || line ~ /^(warning:|failed to |cannot |could not |unable to |unknown option|permission denied|no such file or directory)/) &&
         line ~ /\[syntax\]|(failed to|cannot|could not|unable to) (open|read|load|access) |no such file or directory|permission denied|unknown option/) exit 1
-    if (line !~ /^warning:/) next
+    if (!located && line !~ /^warning:/) next
     if (match(line, /failed to import +/)) {
       module = substr($0, RSTART + RLENGTH)
       sub(/[[:space:]].*$/, "", module)
