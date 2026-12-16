@@ -6,6 +6,7 @@ if [[ ${#files[@]} -eq 0 ]]; then
   echo "no shell sources found - the glob has gone stale" >&2
   exit 1
 fi
+files+=(.repo/check-* .repo/{coverage,lint,scan,test} mise-tasks/{audit,check,gate} tests/qml/lint.sh)
 for file in "${files[@]}"; do
   bash -n "$file"
   if [[ ! -x $file ]]; then

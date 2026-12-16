@@ -22,6 +22,12 @@ if [[ -z $lint ]]; then
 fi
 
 # Qt 6 can return 1 or 255 for unavailable desktop imports.
+for file in "${plasma[@]}" "${config[@]}" "${omarchy[@]}"; do
+  if [[ ! -f $file || ! -r $file ]]; then
+    echo "Cannot read QML file $file" >&2
+    exit 1
+  fi
+done
 status=0
 out=$("$lint" "${plasma[@]}" "${config[@]}" "${omarchy[@]}" 2>&1) || status=$?
 echo "$out"
@@ -29,8 +35,13 @@ if grep -qiE '(^[[:space:]]*(fatal )?error:|\[syntax\])' <<<"$out"; then
   echo "QML validation reported errors" >&2
   exit 1
 fi
+if grep -qiE '(^|: )(failed to|cannot|could not|unable to) (open|read|load|access) |no such file or directory|permission denied|unknown option' <<<"$out"; then
+  echo "QML validation could not read its inputs or run correctly" >&2
+  exit 1
+fi
 if (( status != 0 )); then
-  if (( status != 1 && status != 255 )) || ! grep -qiE '^[[:space:]]*warning:' <<<"$out"; then
+  desktop='(org[.]kde[.]|qs[.]|Quickshell([.[:space:]]|$))'
+  if (( status != 1 && status != 255 )) || ! grep -qiE "^[[:space:]]*warning:.*failed to import $desktop" <<<"$out"; then
     echo "QML validation failed (exit $status)" >&2
     exit 1
   fi
