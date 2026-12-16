@@ -12,19 +12,25 @@ cat >qmllint6 <<'MOCK'
 #!/usr/bin/env bash
 if [[ $1 == --version ]]; then echo "qmllint 6.8.1"; exit 0; fi
 printf '%s\n' "$@" >inputs
-echo 'Warning: 3:1: Failed to import org.kde.plasma.core. Are your import paths set up properly? [import]'
-if [[ -f mixed ]]; then echo 'Error: invalid configuration'; fi
+printf '%s' "$MOCK_OUTPUT"
 exit "${MOCK_STATUS:-1}"
 MOCK
 chmod +x qmllint6
+export MOCK_OUTPUT='Warning: 3:1: Failed to import org.kde.plasma.core. Are your import paths set up properly? [import]'
 "$check" >output
 grep -qxF build/org.tailgauge.plasmoid/contents/config/config.qml inputs
 MOCK_STATUS=255 "$check" >output
 if MOCK_STATUS=137 "$check" >output 2>&1; then exit 1; fi
-touch mixed
 for code in 0 1 255; do
-  if MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
-  grep -qF 'Error: invalid configuration' output
+  for diagnostic in 'Error: invalid configuration' 'Warning: bad QML [syntax]' 'Warning: main.qml:: Failed to open file main.qml [import]'; do
+    if MOCK_OUTPUT="$MOCK_OUTPUT"$'\n'"$diagnostic" MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
+    grep -qF "$diagnostic" output
+  done
 done
-rm mixed build/org.tailgauge.plasmoid/contents/ui/Main.qml
+for code in 1 255; do
+  for diagnostic in '' 'Warning: unqualified access' 'Warning: Failed to import unrelated.module [import]'; do
+    if MOCK_OUTPUT="$diagnostic" MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
+  done
+done
+rm build/org.tailgauge.plasmoid/contents/ui/Main.qml
 if "$check" >output 2>&1; then exit 1; fi
