@@ -2,5 +2,8 @@
 set -euo pipefail
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
+if [[ ! -x node_modules/.bin/tsc ]]; then
+  pnpm install --frozen-lockfile
+fi
 pnpm typecheck
 .repo/check-helpers
