@@ -14,13 +14,17 @@ if [[ $1 == --version ]]; then echo "qmllint 6.8.1"; exit 0; fi
 printf '%s\n' "$@" >inputs
 echo 'Warning: desktop import not found [import]'
 if [[ -f mixed ]]; then echo 'Error: invalid configuration'; fi
-exit 1
+exit "${MOCK_STATUS:-1}"
 MOCK
 chmod +x qmllint6
 "$check" >output
 grep -qxF build/org.tailgauge.plasmoid/contents/config/config.qml inputs
+MOCK_STATUS=255 "$check" >output
+if MOCK_STATUS=137 "$check" >output 2>&1; then exit 1; fi
 touch mixed
-if "$check" >output 2>&1; then exit 1; fi
-grep -qF 'Error: invalid configuration' output
+for code in 0 1 255; do
+  if MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
+  grep -qF 'Error: invalid configuration' output
+done
 rm mixed build/org.tailgauge.plasmoid/contents/ui/Main.qml
 if "$check" >output 2>&1; then exit 1; fi
