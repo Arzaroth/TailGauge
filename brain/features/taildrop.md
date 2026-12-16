@@ -68,8 +68,8 @@ has no `FileSend` capability.
 
 ## Sources
 
-- `crates/tailgauge-core/src/panel.rs` (`can_send_files`, `is_taildrop_target`), `crates/tailgauge-core/src/status.rs` (`has_file_sharing`, `FILE_SHARING_CAP`), `crates/tailgauge-core/src/providers/mod.rs` (`Capability::FileSend`)
-- `crates/tailgauge/src/send.rs` (`run`, `taildrop_args`, `why_failed`), `crates/tailgauge/src/file_select.rs` (`order`, `kdialog_args`, `zenity_args`, `picked`)
-- `crates/tailgauge/src/receive.rs` (`STAGING`, `claim_path`, `split_name`, `default_dir`), `crates/tailgauge/src/notify.rs` (`spawn_actionable`, `await_action`)
-- `crates/tailgauge/src/main.rs` (`Command::Send`, `Command::Receive`, `Command::FileSelect`, `EXIT_NO_CHOOSER`), `systemd/tailgauge-receive.service`, `scripts/install.sh`
+- [`crates/tailgauge-core/src/panel.rs`](../../crates/tailgauge-core/src/panel.rs) (`can_send_files`, `is_taildrop_target`), [`crates/tailgauge-core/src/status.rs`](../../crates/tailgauge-core/src/status.rs) (`has_file_sharing`, `FILE_SHARING_CAP`), [`crates/tailgauge-core/src/providers/mod.rs`](../../crates/tailgauge-core/src/providers/mod.rs) (`Capability::FileSend`)
+- [`crates/tailgauge/src/send.rs`](../../crates/tailgauge/src/send.rs) (`run`, `taildrop_args`, `why_failed`), [`crates/tailgauge/src/file_select.rs`](../../crates/tailgauge/src/file_select.rs) (`order`, `kdialog_args`, `zenity_args`, `picked`)
+- [`crates/tailgauge/src/receive.rs`](../../crates/tailgauge/src/receive.rs) (`STAGING`, `claim_path`, `split_name`, `default_dir`), [`crates/tailgauge/src/notify.rs`](../../crates/tailgauge/src/notify.rs) (`spawn_actionable`, `await_action`)
+- [`crates/tailgauge/src/main.rs`](../../crates/tailgauge/src/main.rs) (`Command::Send`, `Command::Receive`, `Command::FileSelect`, `EXIT_NO_CHOOSER`), [`systemd/tailgauge-receive.service`](../../systemd/tailgauge-receive.service), [`scripts/install.sh`](../../scripts/install.sh)
 - Tests: `the_send_action_appears_only_for_a_taildrop_target`, `taildrop_targets_follow_the_daemon_grading`, `sending_files_is_a_provider_capability_not_just_a_helper_check` (`specification.rs`), `a_taken_name_is_numbered_rather_than_overwritten` (`receive.rs`), `a_peer_payload_can_still_name_the_files_to_send` (`main.rs`)

@@ -67,9 +67,9 @@ in the provider's own `up` / `down` argv ([../architecture/providers.md](../arch
 
 ## Sources
 
-- `crates/tailgauge-core/src/panel.rs` (`panel_header`, `toggle_hint`, `ACTIVE_PHRASES`, `panel_status`)
-- `crates/tailgauge/src/gather.rs` (`Ui.active`, `panel_state`)
-- `crates/tailgauge/src/ctl.rs` (`up`, `down`, `toggle`, `status`, `run_opening_login`, `login_url`, `announce`, `attended`, `EXIT_DISCONNECTED`)
-- `gnome/tailgauge@arzaroth.github.io/provider.ts` (`_showOptimistically`, `_desired`, `loginOrUp`, `down`, `_ctl`), `extension.ts` (`BUTTON_MIDDLE`, `_cycleProvider`, `toggle-shortcut`, `toggle`)
-- `plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml`, `omarchy/arzaroth.tailgauge/Service.qml`, `omarchy/arzaroth.tailgauge/Panel.qml` (`IpcHandler`)
-- `crates/tailgauge-core/tests/specification.rs` (`the_header_reflects_every_connection_state`, `the_toggle_hint_names_the_provider_it_will_act_on`), `crates/tailgauge-core/tests/parity.rs` (`no_click_on_the_bar_icon_toggles_a_connection`), `crates/tailgauge/tests/e2e.rs` (`ctl_up_from_a_key_binding_opens_the_login_page_while_up_waits`)
+- [`crates/tailgauge-core/src/panel.rs`](../../crates/tailgauge-core/src/panel.rs) (`panel_header`, `toggle_hint`, `ACTIVE_PHRASES`, `panel_status`)
+- [`crates/tailgauge/src/gather.rs`](../../crates/tailgauge/src/gather.rs) (`Ui.active`, `panel_state`)
+- [`crates/tailgauge/src/ctl.rs`](../../crates/tailgauge/src/ctl.rs) (`up`, `down`, `toggle`, `status`, `run_opening_login`, `login_url`, `announce`, `attended`, `EXIT_DISCONNECTED`)
+- [`gnome/tailgauge@arzaroth.github.io/provider.ts`](../../gnome/tailgauge@arzaroth.github.io/provider.ts) (`_showOptimistically`, `_desired`, `loginOrUp`, `down`, `_ctl`), `extension.ts` (`BUTTON_MIDDLE`, `_cycleProvider`, `toggle-shortcut`, `toggle`)
+- [`plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml`](../../plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml), [`omarchy/arzaroth.tailgauge/Service.qml`](../../omarchy/arzaroth.tailgauge/Service.qml), [`omarchy/arzaroth.tailgauge/Panel.qml`](../../omarchy/arzaroth.tailgauge/Panel.qml) (`IpcHandler`)
+- [`crates/tailgauge-core/tests/specification.rs`](../../crates/tailgauge-core/tests/specification.rs) (`the_header_reflects_every_connection_state`, `the_toggle_hint_names_the_provider_it_will_act_on`), [`crates/tailgauge-core/tests/parity.rs`](../../crates/tailgauge-core/tests/parity.rs) (`no_click_on_the_bar_icon_toggles_a_connection`), [`crates/tailgauge/tests/e2e.rs`](../../crates/tailgauge/tests/e2e.rs) (`ctl_up_from_a_key_binding_opens_the_login_page_while_up_waits`)

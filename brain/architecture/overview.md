@@ -165,12 +165,12 @@ or 2 on expiry (e2e `watch_wakes_on_a_netbird_change`,
 
 ## Sources
 
-- `Cargo.toml` (workspace, version, MSRV 1.89), `crates/tailgauge-core/Cargo.toml`, `crates/tailgauge/Cargo.toml`
-- `crates/tailgauge-core/src/lib.rs`, `crates/tailgauge-core/src/providers/mod.rs` (`PROVIDERS`, `Backend::events`)
-- `crates/tailgauge/src/main.rs` (`Command::Panel`, `run_panel`, `splice_alias`)
-- `crates/tailgauge/src/gather.rs` (`Ui`, `probe`, `statuses`, `extras`, `update_info`, `panel_state`, `resolve_options`)
-- `crates/tailgauge/src/watch.rs` (`run`, `has_events`, `watch_events`, `poll`, `fingerprint`, `fingerprint_of_status`)
-- `crates/tailgauge/src/tui.rs` (`TICK`, `SETTLE`), `crates/tailgauge/src/copy.rs`, `crates/tailgauge/src/project.rs`
-- `plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml`, `gnome/tailgauge@arzaroth.github.io/provider.ts`, `omarchy/arzaroth.tailgauge/Service.qml` (the three clocks)
-- `crates/tailgauge-core/tests/parity.rs`, `crates/tailgauge/tests/e2e.rs` (`the_panel_never_waits_on_github`, `every_command_the_frontends_invoke_exists`, `watch_wakes_on_a_netbird_change`, `watch_on_a_quiet_netbird_expires_rather_than_giving_up`)
-- `systemd/tailgauge-receive.service`, `scripts/build.sh`, `scripts/install.sh`, `scripts/compat/tailgauge-update`
+- `Cargo.toml` (workspace, version, MSRV 1.89), [`crates/tailgauge-core/Cargo.toml`](../../crates/tailgauge-core/Cargo.toml), [`crates/tailgauge/Cargo.toml`](../../crates/tailgauge/Cargo.toml)
+- [`crates/tailgauge-core/src/lib.rs`](../../crates/tailgauge-core/src/lib.rs), [`crates/tailgauge-core/src/providers/mod.rs`](../../crates/tailgauge-core/src/providers/mod.rs) (`PROVIDERS`, `Backend::events`)
+- [`crates/tailgauge/src/main.rs`](../../crates/tailgauge/src/main.rs) (`Command::Panel`, `run_panel`, `splice_alias`)
+- [`crates/tailgauge/src/gather.rs`](../../crates/tailgauge/src/gather.rs) (`Ui`, `probe`, `statuses`, `extras`, `update_info`, `panel_state`, `resolve_options`)
+- [`crates/tailgauge/src/watch.rs`](../../crates/tailgauge/src/watch.rs) (`run`, `has_events`, `watch_events`, `poll`, `fingerprint`, `fingerprint_of_status`)
+- [`crates/tailgauge/src/tui.rs`](../../crates/tailgauge/src/tui.rs) (`TICK`, `SETTLE`), [`crates/tailgauge/src/copy.rs`](../../crates/tailgauge/src/copy.rs), [`crates/tailgauge/src/project.rs`](../../crates/tailgauge/src/project.rs)
+- [`plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml`](../../plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml), [`gnome/tailgauge@arzaroth.github.io/provider.ts`](../../gnome/tailgauge@arzaroth.github.io/provider.ts), [`omarchy/arzaroth.tailgauge/Service.qml`](../../omarchy/arzaroth.tailgauge/Service.qml) (the three clocks)
+- [`crates/tailgauge-core/tests/parity.rs`](../../crates/tailgauge-core/tests/parity.rs), [`crates/tailgauge/tests/e2e.rs`](../../crates/tailgauge/tests/e2e.rs) (`the_panel_never_waits_on_github`, `every_command_the_frontends_invoke_exists`, `watch_wakes_on_a_netbird_change`, `watch_on_a_quiet_netbird_expires_rather_than_giving_up`)
+- [`systemd/tailgauge-receive.service`](../../systemd/tailgauge-receive.service), [`scripts/build.sh`](../../scripts/build.sh), [`scripts/install.sh`](../../scripts/install.sh), [`scripts/compat/tailgauge-update`](../../scripts/compat/tailgauge-update)

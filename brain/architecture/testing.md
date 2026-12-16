@@ -133,12 +133,12 @@ test could see it. Run at 45 and 50 after any
 
 ## Sources
 
-- `crates/tailgauge-core/tests/specification.rs` (`fixture`, `NOW`), `crates/tailgauge-core/tests/fixtures/`
-- `crates/tailgauge-core/tests/parity.rs` (`PLASMA`, `GNOME`, `OMARCHY`, `frontends`)
-- `crates/tailgauge/tests/e2e.rs` (`Machine::with`, `Machine::run`, `every_command_the_frontends_invoke_exists`)
-- `crates/tailgauge/tests/install.rs` (`Release::new`, `Release::install`)
-- `crates/tailgauge/src/project.rs` (`mod tests`, `published_suffixes`), `crates/tailgauge/src/main.rs` (`mod tests`)
-- `tests/qml/run.sh`, `tests/qml/Check.qml`, `tests/qml/plasma.qml`, `tests/qml/plasma-view.qml`, `tests/qml/omarchy.qml`, `tests/qml/stubs/`, `tests/qml/fixtures/panel.json`
-- `tests/gnome/register.js`, `tests/gnome/gi-loader.js`, `tests/gnome/mocks/`, `tests/gnome/panel.test.js`, `tests/gnome/provider.test.js`
-- `tests/gnome/shell/run.sh`, `tests/gnome/shell/boot.sh`, `tests/gnome/shell/Containerfile`, `tests/gnome/shell/probe@tailgauge.test/`
-- `tests/zerotier/record.sh`
+- [`crates/tailgauge-core/tests/specification.rs`](../../crates/tailgauge-core/tests/specification.rs) (`fixture`, `NOW`), `crates/tailgauge-core/tests/fixtures/`
+- [`crates/tailgauge-core/tests/parity.rs`](../../crates/tailgauge-core/tests/parity.rs) (`PLASMA`, `GNOME`, `OMARCHY`, `frontends`)
+- [`crates/tailgauge/tests/e2e.rs`](../../crates/tailgauge/tests/e2e.rs) (`Machine::with`, `Machine::run`, `every_command_the_frontends_invoke_exists`)
+- [`crates/tailgauge/tests/install.rs`](../../crates/tailgauge/tests/install.rs) (`Release::new`, `Release::install`)
+- [`crates/tailgauge/src/project.rs`](../../crates/tailgauge/src/project.rs) (`mod tests`, `published_suffixes`), [`crates/tailgauge/src/main.rs`](../../crates/tailgauge/src/main.rs) (`mod tests`)
+- [`tests/qml/run.sh`](../../tests/qml/run.sh), [`tests/qml/Check.qml`](../../tests/qml/Check.qml), [`tests/qml/plasma.qml`](../../tests/qml/plasma.qml), [`tests/qml/plasma-view.qml`](../../tests/qml/plasma-view.qml), [`tests/qml/omarchy.qml`](../../tests/qml/omarchy.qml), `tests/qml/stubs/`, [`tests/qml/fixtures/panel.json`](../../tests/qml/fixtures/panel.json)
+- [`tests/gnome/register.js`](../../tests/gnome/register.js), [`tests/gnome/gi-loader.js`](../../tests/gnome/gi-loader.js), `tests/gnome/mocks/`, [`tests/gnome/panel.test.js`](../../tests/gnome/panel.test.js), [`tests/gnome/provider.test.js`](../../tests/gnome/provider.test.js)
+- [`tests/gnome/shell/run.sh`](../../tests/gnome/shell/run.sh), [`tests/gnome/shell/boot.sh`](../../tests/gnome/shell/boot.sh), [`tests/gnome/shell/Containerfile`](../../tests/gnome/shell/Containerfile), `tests/gnome/shell/probe@tailgauge.test/`
+- [`tests/zerotier/record.sh`](../../tests/zerotier/record.sh)

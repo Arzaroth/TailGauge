@@ -87,8 +87,8 @@ Search fields and their empty-result rows are not stops. Tests:
 
 ## Sources
 
-- `crates/tailgauge-core/src/panel.rs` (`panel_navigation`, `NavEntry`, `panel_row_at`)
-- `plasma/org.tailgauge.plasmoid/contents/ui/FullRep.qml` (`moveCursor`, `activateCursor`, `dispatch`, `Keys.onPressed`)
-- `omarchy/arzaroth.tailgauge/Panel.qml` (`KeyboardPanel`, `PanelKeyCatcher`, `onTextKey`, `moveCursor`)
-- `gnome/tailgauge@arzaroth.github.io/extension.ts` (`_onMenuKey`, `_focusedRow`, `toggle`, `TailGaugeExtension.enable`), `provider.ts` (`toggleTailscale`, `_ctl`), `prefs.ts` (`captureShortcut`), `schemas/org.gnome.shell.extensions.tailgauge.gschema.xml` (`toggle-shortcut`)
-- `README.md` (Features, Outside the panel), `omarchy/arzaroth.tailgauge/README.md`
+- [`crates/tailgauge-core/src/panel.rs`](../../crates/tailgauge-core/src/panel.rs) (`panel_navigation`, `NavEntry`, `panel_row_at`)
+- [`plasma/org.tailgauge.plasmoid/contents/ui/FullRep.qml`](../../plasma/org.tailgauge.plasmoid/contents/ui/FullRep.qml) (`moveCursor`, `activateCursor`, `dispatch`, `Keys.onPressed`)
+- [`omarchy/arzaroth.tailgauge/Panel.qml`](../../omarchy/arzaroth.tailgauge/Panel.qml) (`KeyboardPanel`, `PanelKeyCatcher`, `onTextKey`, `moveCursor`)
+- [`gnome/tailgauge@arzaroth.github.io/extension.ts`](../../gnome/tailgauge@arzaroth.github.io/extension.ts) (`_onMenuKey`, `_focusedRow`, `toggle`, `TailGaugeExtension.enable`), `provider.ts` (`toggleTailscale`, `_ctl`), `prefs.ts` (`captureShortcut`), `schemas/org.gnome.shell.extensions.tailgauge.gschema.xml` (`toggle-shortcut`)
+- `README.md` (Features, Outside the panel), [`omarchy/arzaroth.tailgauge/README.md`](../../omarchy/arzaroth.tailgauge/README.md)

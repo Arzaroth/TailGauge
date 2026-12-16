@@ -225,10 +225,10 @@ registry; NetBird; the bar; the expanded detail rows; Headscale; and ZeroTier.
 
 ## Sources
 
-- `crates/tailgauge-core/src/panel.rs` (`panel_spec`, `exit_node_in_use`, `Panel`, `PanelRow`, `PanelHeader`, `PanelSection`, `NavEntry`, `ResolveOptions`, `panel_header`, `toggle_hint`, `panel_status`, `panel_footer`, `panel_navigation`, `peer_copy_options`, `peer_detail_rows`, `can_send_files`, `MACHINE_SEARCH_MIN`, `ACTIVE_PHRASES`, `panel_row_at`, `panel_has_row`, `panel_row_has_action`, `panel_nav_index_of`)
-- `crates/tailgauge-core/src/panel_state.rs` (`PanelState`, `ProviderSummary`, `UpdateInfo`)
-- `crates/tailgauge-core/src/bar.rs` (`bar_state`, `bar_tooltip`, `summarize_provider`)
-- `crates/tailgauge-core/src/fmt.rs`, `crates/tailgauge-core/src/exit_nodes.rs` (`machine_search_key`, `mullvad_region_search_key`, `recent_mullvad_nodes`)
-- `crates/tailgauge/src/gather.rs` (`Ui`, `resolve_options`, `remember_exit_node`), `crates/tailgauge/src/main.rs` (`Command::Panel`)
-- `gnome/tailgauge@arzaroth.github.io/panel.ts` (`SECTION_IDS`, `Ui`, `emptyPanel`)
-- `crates/tailgauge-core/tests/parity.rs`, `crates/tailgauge-core/tests/specification.rs`, `crates/tailgauge-core/tests/fixtures/`
+- [`crates/tailgauge-core/src/panel.rs`](../../crates/tailgauge-core/src/panel.rs) (`panel_spec`, `exit_node_in_use`, `Panel`, `PanelRow`, `PanelHeader`, `PanelSection`, `NavEntry`, `ResolveOptions`, `panel_header`, `toggle_hint`, `panel_status`, `panel_footer`, `panel_navigation`, `peer_copy_options`, `peer_detail_rows`, `can_send_files`, `MACHINE_SEARCH_MIN`, `ACTIVE_PHRASES`, `panel_row_at`, `panel_has_row`, `panel_row_has_action`, `panel_nav_index_of`)
+- [`crates/tailgauge-core/src/panel_state.rs`](../../crates/tailgauge-core/src/panel_state.rs) (`PanelState`, `ProviderSummary`, `UpdateInfo`)
+- [`crates/tailgauge-core/src/bar.rs`](../../crates/tailgauge-core/src/bar.rs) (`bar_state`, `bar_tooltip`, `summarize_provider`)
+- [`crates/tailgauge-core/src/fmt.rs`](../../crates/tailgauge-core/src/fmt.rs), [`crates/tailgauge-core/src/exit_nodes.rs`](../../crates/tailgauge-core/src/exit_nodes.rs) (`machine_search_key`, `mullvad_region_search_key`, `recent_mullvad_nodes`)
+- [`crates/tailgauge/src/gather.rs`](../../crates/tailgauge/src/gather.rs) (`Ui`, `resolve_options`, `remember_exit_node`), [`crates/tailgauge/src/main.rs`](../../crates/tailgauge/src/main.rs) (`Command::Panel`)
+- [`gnome/tailgauge@arzaroth.github.io/panel.ts`](../../gnome/tailgauge@arzaroth.github.io/panel.ts) (`SECTION_IDS`, `Ui`, `emptyPanel`)
+- [`crates/tailgauge-core/tests/parity.rs`](../../crates/tailgauge-core/tests/parity.rs), [`crates/tailgauge-core/tests/specification.rs`](../../crates/tailgauge-core/tests/specification.rs), `crates/tailgauge-core/tests/fixtures/`

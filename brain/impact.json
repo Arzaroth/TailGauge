@@ -1,0 +1,19 @@
+{
+  "brain/architecture/panel-spec.md": [
+    "crates/tailgauge-core/src/panel.rs",
+    "crates/tailgauge-core/src/panel_state.rs"
+  ],
+  "brain/architecture/providers.md": [
+    "crates/tailgauge-core/src/providers/*.rs"
+  ],
+  "brain/architecture/binary.md": [
+    "crates/tailgauge/src/gather.rs",
+    "crates/tailgauge/src/ctl.rs"
+  ],
+  "brain/architecture/distribution.md": [
+    "crates/tailgauge/src/project.rs"
+  ],
+  "brain/features/zerotier.md": [
+    "crates/tailgauge/src/networks.rs"
+  ]
+}

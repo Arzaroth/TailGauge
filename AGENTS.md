@@ -1,0 +1,29 @@
+# TailGauge
+
+Start at [brain/BRAIN.md](brain/BRAIN.md) and follow the relevant topic.
+Consult the relevant section of [GUIDE.md](GUIDE.md) for detailed constraints.
+
+## Contracts
+
+The Rust core defines one panel for Plasma, GNOME, Omarchy and the TUI.
+Keep provider actions, machine state and interaction semantics consistent.
+Preserve bounded reads, live provider identity, lock handling and recovery of
+borrowed profiles. Use fake commands in tests. Keep settings, schemas and
+translations in sync on every surface. Verify upgrades from older asset names.
+
+## Completion
+
+- Preserve layered commits with bracketed branch subjects and at most 149 files per branch.
+- Correct affected brain pages in the same branch. Cite implementation and tests.
+  Maintain [contract paths](brain/impact.json). For an unchanged mapped page,
+  explain why in a commit body with `Brain-unchanged: path.md | reason`.
+- Update [Unreleased](CHANGELOG.md) for user-visible changes.
+- Run `mise run check` while editing and `mise run gate` on committed work.
+  The Linux Rust coverage floor is 85% on the way to 98%.
+  Use `mise run audit` for full history, dependency and documentation checks.
+- Use [feature-treatment](.claude/skills/feature-treatment/SKILL.md) for OCR
+  before automatic PR review. Coordinate the shared slot and batch fixes.
+  Only push to origin. Use [release](.claude/skills/release/SKILL.md) for releases.
+
+Use the rebase merge policy on Arzaroth/TailGauge and preserve the individual
+layers. Check release packaging and compatibility helpers before publishing.

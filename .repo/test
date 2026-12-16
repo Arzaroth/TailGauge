@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+.repo/coverage
+scripts/build.sh
+node --import ./tests/gnome/register.js --test 'tests/gnome/**/*.test.js'
+glib-compile-schemas --strict --dry-run gnome/tailgauge@arzaroth.github.io/schemas
+tests/qml/run.sh

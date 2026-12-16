@@ -74,7 +74,7 @@ is a frontend-side mapping of row kind to scope that GNOME also keeps.
 
 ## Sources
 
-- `crates/tailgauge/src/tui.rs` (`run`, `worker`, `perform`, `App::key`, `App::start_rename`, `App::naming`, `App::menu`, `App::pane_rows`, `device_rows`, `exit_node_rows`, `grouped_by_owner`, `section_value`, `field_scope`, `TICK`, `SETTLE`)
-- `crates/tailgauge/src/tui/render.rs` (`visible_window`, `draw`, `header`, `menu`, `pane`, `status_bar`, `WORDMARK`, `MENU_WIDTH`, `VALUE_COLUMN`)
+- [`crates/tailgauge/src/tui.rs`](../../crates/tailgauge/src/tui.rs) (`run`, `worker`, `perform`, `App::key`, `App::start_rename`, `App::naming`, `App::menu`, `App::pane_rows`, `device_rows`, `exit_node_rows`, `grouped_by_owner`, `section_value`, `field_scope`, `TICK`, `SETTLE`)
+- [`crates/tailgauge/src/tui/render.rs`](../../crates/tailgauge/src/tui/render.rs) (`visible_window`, `draw`, `header`, `menu`, `pane`, `status_bar`, `WORDMARK`, `MENU_WIDTH`, `VALUE_COLUMN`)
 - Tests in `tui.rs`: `machines_are_grouped_under_the_person_who_owns_them`, `the_exit_nodes_pane_opens_with_the_way_out`, `escape_closes_the_pane_before_it_quits`, `a_pane_with_nothing_to_act_on_is_walked_over`, `copying_a_row_copies_the_value_and_not_the_word_unknown`
 - `CHANGELOG.md` (0.6.0)

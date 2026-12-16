@@ -385,8 +385,8 @@ is the procedure.
 - Commit subjects start with the branch name in brackets:
   `[feature/x] feat(scope): ...`. Branches are layered: mechanical, then
   behaviour, then tests and docs, each commit green on its own.
-- The gate is all of `.github/workflows/ci.yml`; run it before a push. The
-  `feature-treatment` and `release` skills spell it out.
+- The gate is all of `.github/workflows/ci.yml`; run it before a push. See the
+  `release` skill for the platform-specific checks.
 - User-visible changes go in `CHANGELOG.md` `[Unreleased]` and, where a
   setting, flag or behaviour is described there, `README.md`.
 - No em-dashes in docs, comments or commit messages.

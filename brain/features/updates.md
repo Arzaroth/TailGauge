@@ -81,8 +81,8 @@ desktop switched to after install. See
 
 ## Sources
 
-- `crates/tailgauge/src/main.rs` (`resolve`, `handle_check_update`, `handle_update`, `handle_install_frontend`, `report_frontends`, `report_frontend_skew`)
-- `crates/tailgauge/src/gather.rs` (`update_info`, `upgraded_by`), `crates/tailgauge-core/src/panel_state.rs` (`UpdateInfo`)
-- `crates/tailgauge-core/src/panel.rs` (`update_section`, `panel_footer`, `binary_version`)
+- [`crates/tailgauge/src/main.rs`](../../crates/tailgauge/src/main.rs) (`resolve`, `handle_check_update`, `handle_update`, `handle_install_frontend`, `report_frontends`, `report_frontend_skew`)
+- [`crates/tailgauge/src/gather.rs`](../../crates/tailgauge/src/gather.rs) (`update_info`, `upgraded_by`), [`crates/tailgauge-core/src/panel_state.rs`](../../crates/tailgauge-core/src/panel_state.rs) (`UpdateInfo`)
+- [`crates/tailgauge-core/src/panel.rs`](../../crates/tailgauge-core/src/panel.rs) (`update_section`, `panel_footer`, `binary_version`)
 - selvedge `v0.8.0` `src/update.rs` (`check_cached`, `CACHE_TTL_MS`, `apply`, `owner`), `src/state.rs` (`UpdateStatus`, `update_cache_file`)
-- `plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml`, `gnome/tailgauge@arzaroth.github.io/provider.ts`, `omarchy/arzaroth.tailgauge/Service.qml` (`checkUpdate`, `applyUpdate`)
+- [`plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml`](../../plasma/org.tailgauge.plasmoid/contents/ui/ProviderService.qml), [`gnome/tailgauge@arzaroth.github.io/provider.ts`](../../gnome/tailgauge@arzaroth.github.io/provider.ts), [`omarchy/arzaroth.tailgauge/Service.qml`](../../omarchy/arzaroth.tailgauge/Service.qml) (`checkUpdate`, `applyUpdate`)

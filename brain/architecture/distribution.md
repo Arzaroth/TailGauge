@@ -202,11 +202,11 @@ archives copy all four licence files because an archive is a copy.
 
 ## Sources
 
-- `crates/tailgauge/src/project.rs` (`TAILGAUGE`, `ALIASES`, `FRONTENDS`, `mod tests`)
-- `crates/tailgauge/src/main.rs` (`splice_alias`, `handle_install_frontend`, `report_frontends`)
+- [`crates/tailgauge/src/project.rs`](../../crates/tailgauge/src/project.rs) (`TAILGAUGE`, `ALIASES`, `FRONTENDS`, `mod tests`)
+- [`crates/tailgauge/src/main.rs`](../../crates/tailgauge/src/main.rs) (`splice_alias`, `handle_install_frontend`, `report_frontends`)
 - selvedge `v0.8.0`: `src/frontend.rs` (`ARCHIVE_ROOT`, `dest_dir`, `install_into`, `schemas_ready`), `src/update.rs` (`arch_target`, `ARCHIVE_SUFFIX`, `install_frontends`, `apply`, `owner`, `Owner`)
-- `.github/workflows/release.yml` (Package step), `scripts/install.sh` (`checkout`, `fetch_release`, `main`), `scripts/build.sh`, `scripts/compat/tailgauge-update`
-- `crates/tailgauge/tests/install.rs`
-- `packaging/nfpm.yaml`, `packaging/arch/tailgauge/PKGBUILD`, `packaging/arch/tailgauge-bin/PKGBUILD`, `scripts/package.sh`, `scripts/arch.sh`, `scripts/check-package.sh`
-- `.github/workflows/release.yml` (`binary`, `arch`, `checksums`, `verify`, `publish`)
-- `NOTICE`, `LICENSE`, `LICENSE-MIT`, `omarchy/arzaroth.tailgauge/NOTICE`
+- [`.github/workflows/release.yml`](../../.github/workflows/release.yml) (Package step), [`scripts/install.sh`](../../scripts/install.sh) (`checkout`, `fetch_release`, `main`), [`scripts/build.sh`](../../scripts/build.sh), [`scripts/compat/tailgauge-update`](../../scripts/compat/tailgauge-update)
+- [`crates/tailgauge/tests/install.rs`](../../crates/tailgauge/tests/install.rs)
+- [`packaging/nfpm.yaml`](../../packaging/nfpm.yaml), [`packaging/arch/tailgauge/PKGBUILD`](../../packaging/arch/tailgauge/PKGBUILD), [`packaging/arch/tailgauge-bin/PKGBUILD`](../../packaging/arch/tailgauge-bin/PKGBUILD), [`scripts/package.sh`](../../scripts/package.sh), [`scripts/arch.sh`](../../scripts/arch.sh), [`scripts/check-package.sh`](../../scripts/check-package.sh)
+- [`.github/workflows/release.yml`](../../.github/workflows/release.yml) (`binary`, `arch`, `checksums`, `verify`, `publish`)
+- `NOTICE`, `LICENSE`, `LICENSE-MIT`, [`omarchy/arzaroth.tailgauge/NOTICE`](../../omarchy/arzaroth.tailgauge/NOTICE)
