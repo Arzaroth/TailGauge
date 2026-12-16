@@ -140,8 +140,9 @@ the check, including file errors mixed with expected import warnings.
 ## Branch checks
 
 Run `mise run check` during development. Run `mise run gate` on committed
-changes after fetching the target branch. Set `BASE_REF` for a non-default
-target. Run `pnpm install --frozen-lockfile` first. The local gate and CI share helper checks for shell syntax,
+changes after fetching the target branch. If `origin/HEAD` is missing or points to the wrong target,
+set `BASE_REF` to a fetched ref that shares history with the branch, for example
+`BASE_REF=origin/master mise run gate`. Run `pnpm install --frozen-lockfile` first. The local gate and CI share helper checks for shell syntax,
 ShellCheck and executable modes on scripts, gate tasks, repository helpers and the QML lint test. On Linux they also check the systemd unit,
 QML syntax, built extension, manifests, versions and settings schemas, then
 exercise the GNOME and QML frontends. Linux CI enforces at least 85% Rust line coverage across the workspace. Raise the floor toward 98% as coverage improves.
