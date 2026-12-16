@@ -1049,6 +1049,55 @@ mod tests {
         app
     }
 
+    fn screen(app: &App, width: u16) -> String {
+        let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, 16))
+            .expect("terminal");
+        terminal
+            .draw(|frame| render::draw(frame, app))
+            .expect("draw");
+        terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect()
+    }
+
+    #[test]
+    fn loading_hides_the_panel_until_the_first_snapshot() {
+        let mut app = app_with(vec![PanelRow {
+            label: "workstation".into(),
+            sublabel: "100.64.0.1".into(),
+            ..PanelRow::default()
+        }]);
+        let loading = screen(&app, 120);
+        assert!(loading.contains("Reading the machine"));
+        assert!(!loading.contains("workstation"));
+
+        app.landed = true;
+        app.open = true;
+        let ready = screen(&app, 120);
+        assert!(ready.contains("Machines"));
+        assert!(ready.contains("workstation"));
+        assert!(ready.contains("100.64.0.1"));
+        assert!(!ready.contains("Reading the machine"));
+    }
+
+    #[test]
+    fn narrow_headers_keep_the_warning_and_drop_the_versions() {
+        let mut app = app_with(vec![]);
+        app.landed = true;
+        app.panel.header.warning = true;
+        app.panel.header.meta = "Login required".into();
+        let wide = screen(&app, 90);
+        assert!(wide.contains("tailgauge:"));
+        let narrow = screen(&app, 60);
+        assert!(!narrow.contains("tailgauge:"));
+        assert!(narrow.contains("Login required"));
+        assert!(narrow.contains("press q to quit"));
+    }
+
     fn searchable(id: &str, key: &str) -> PanelRow {
         PanelRow {
             id: id.into(),
