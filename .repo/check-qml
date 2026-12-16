@@ -41,7 +41,8 @@ if grep -qiE '(^|: )(failed to|cannot|could not|unable to) (open|read|load|acces
 fi
 if (( status != 0 )); then
   desktop='(org[.]kde[.]|qs[.]|Quickshell([.[:space:]]|$))'
-  if (( status != 1 && status != 255 )) || ! grep -qiE "^[[:space:]]*warning:.*failed to import $desktop" <<<"$out"; then
+  imports=$(grep -iE '^[[:space:]]*warning:.*failed to import ' <<<"$out" || true)
+  if (( status != 1 && status != 255 )) || [[ -z $imports ]] || grep -qivE "failed to import $desktop" <<<"$imports"; then
     echo "QML validation failed (exit $status)" >&2
     exit 1
   fi
