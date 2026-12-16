@@ -16,7 +16,7 @@ line coverage floor. Run `mise run audit` for the full security and documentatio
 | CI job | Steps |
 | --- | --- |
 | `binary` (x86_64 on `ubuntu-latest`, aarch64 on `ubuntu-24.04-arm`) | `cargo fmt --check`; `cargo clippy --all-targets --locked -- -D warnings`; `cargo test --locked` |
-| `frontends` | `pnpm install --frozen-lockfile`; `scripts/build.sh`; `qmllint` over `build/org.tailgauge.plasmoid/contents/ui/*.qml build/arzaroth.tailgauge/*.qml` (syntax errors and tool failures block the gate, missing desktop imports can warn); `pnpm typecheck`; `tests/qml/run.sh`; `node --import ./tests/gnome/register.js --test 'tests/gnome/**/*.test.js'`; `node --input-type=module --check` per built extension `.js`; JSON parse of every manifest; `glib-compile-schemas --strict --dry-run` on the gschema and an XML parse of Plasma's `main.xml`; the four versions agree (plasmoid `KPlugin.Version`, GNOME `version-name`, Omarchy `version`, `Cargo.toml`) |
+| `frontends` | `pnpm install --frozen-lockfile`; `scripts/build.sh`; `qmllint` over `build/org.tailgauge.plasmoid/contents/{ui,config}/*.qml build/arzaroth.tailgauge/*.qml` (explicit errors, syntax diagnostics and tool failures block the gate, missing desktop imports can warn); `pnpm typecheck`; `tests/qml/run.sh`; `node --import ./tests/gnome/register.js --test 'tests/gnome/**/*.test.js'`; `node --input-type=module --check` per built extension `.js`; JSON parse of every manifest; `glib-compile-schemas --strict --dry-run` on the gschema and an XML parse of Plasma's `main.xml`; the four versions agree (plasmoid `KPlugin.Version`, GNOME `version-name`, Omarchy `version`, `Cargo.toml`) |
 | `helpers` | `bash -n`, `shellcheck --severity=warning` and an executable-bit check on `scripts/*.sh scripts/compat/*`; `systemd-analyze verify --user` on the Taildrop unit (isolated home with an executable stand-in for the installed binary) |
 | `coverage` | `.repo/coverage` runs the Rust workspace with the 85% Linux line floor |
 
@@ -26,6 +26,10 @@ line coverage floor. Run `mise run audit` for the full security and documentatio
   ([architecture/testing.md](architecture/testing.md)).
 - Run `mise install` for the pinned tools, including ShellCheck. On Linux,
   install Qt 6 declarative tools, the QML runtime, GLib tools and systemd-analyze.
+
+The baseline workflow runs the checks from the submitted branch. A maintainer
+reviews changes to the workflows, `.repo` rules and `mise-tasks` before landing
+on Forgejo. A green run alone cannot establish that the check itself is sound.
 
 ## Build and install
 

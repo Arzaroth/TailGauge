@@ -132,6 +132,10 @@ DIR`. Exists because GNOME 45 drew every section one pixel tall and no other
 test could see it. Run at 45 and 50 after any
 `extension.ts` change.
 
+[The QML lint test](../../tests/qml/lint.sh) checks warning-only output,
+mixed diagnostics and the built Plasma settings file. A missing UI directory
+fails even when settings files exist.
+
 ## Branch checks
 
 Run `mise run check` during development. Run `mise run gate` on committed
