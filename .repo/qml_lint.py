@@ -17,6 +17,18 @@ COMPANIONS = {
 }
 
 
+LEGACY_COMPANION = re.compile(
+    r"Unqualified access$|Binding assigned to .* but no property .* exists in the current element\.$|"
+    r"(?:Type \S+|'[^']+') is used but it is not resolved$|\S+ was not found\. Did you add all import paths\?$|"
+    r'Property "[^"]+" (?:not found on type |is a (?:QJSValue|variant) property\.)|'
+    r"no matching signal found for handler |Warnings occurred while importing (?:module |base modules:)|"
+    r"Cannot assign to non-existent default property$|unknown (?:grouped|attached) property scope |"
+    r"Component is missing required property |Type is a list\. You cannot access |"
+    r"Cannot assign binding of type |\S+ is part of an inheritance cycle: |"
+    r"Failed to find the following builtins: |Cannot defer property assignment to "
+)
+
+
 ACCESS_ERROR = re.compile(
     r"(?:Failed to|Cannot|Could not|Unable to) (?:open|read|load|access) |Permission denied|No such file or directory",
     re.I,
@@ -32,22 +44,27 @@ def check(lint, path):
     if Path(entry["filename"]).resolve() != Path(path).resolve():
         raise ValueError("unexpected filename")
     desktop = False
+    diagnostics = []
     for warning in entry["warnings"]:
         message = warning["message"]
         category = warning.get("id")
+        location = f"{path}:{warning.get('line', '?')}:{warning.get('column', '?')}"
+        diagnostic = f"{location}: {message}" + (f" [{category}]" if category else "")
+        diagnostics.append(diagnostic)
         if warning["type"] not in {"info", "warning"} or category == "syntax":
-            raise SystemExit(f"{path}: {message}")
+            raise SystemExit(diagnostic)
         if ACCESS_ERROR.match(message):
-            raise SystemExit(f"{path}: {message}")
+            raise SystemExit(diagnostic)
         if match := re.match(r"Failed to import (\S+)", message):
             if match[1].removesuffix(".") not in DESKTOP:
-                raise SystemExit(f"{path}: {message}")
+                raise SystemExit(diagnostic)
             desktop = True
         elif result.returncode and warning["type"] == "warning" and category not in COMPANIONS:
-            if category is not None or report["revision"] > 3:
-                raise SystemExit(f"{path}: {message}")
+            if category is not None or report["revision"] != 3 or not LEGACY_COMPANION.match(message):
+                raise SystemExit(diagnostic)
     if result.returncode and not desktop:
-        raise SystemExit(f"{path}: qmllint exited {result.returncode} without an expected missing desktop import")
+        diagnostics.append(f"{path}: qmllint exited {result.returncode} without an expected missing desktop import")
+        raise SystemExit("\n".join(diagnostics))
 
 
 for filename in sys.argv[2:]:
