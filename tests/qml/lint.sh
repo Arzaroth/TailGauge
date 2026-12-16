@@ -23,7 +23,7 @@ MOCK_STATUS=255 "$check" >output
 if MOCK_STATUS=137 "$check" >output 2>&1; then exit 1; fi
 for code in 0 1 255; do
   MOCK_STATUS=$code "$check" >output
-  MOCK_OUTPUT="$MOCK_OUTPUT"$'\nWarning: main.qml:3:1: Unqualified access [unqualified]\nText { text: "permission denied, unknown option [syntax]" }' MOCK_STATUS=$code "$check" >output
+  MOCK_OUTPUT="$MOCK_OUTPUT"$'\nWarning: main.qml:3:1: Unqualified access [unqualified]\n          warning: root.panel.bar.warning\nText { text: "permission denied, unknown option [syntax]" }' MOCK_STATUS=$code "$check" >output
   for module in qs.Comons org.kde.plasma.configuraton Quickshell.Ioo unrelated.module QtQuick.Shapes; do
     if MOCK_OUTPUT="$MOCK_OUTPUT"$'\n'"Warning: Failed to import $module. [import]" MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
   done
