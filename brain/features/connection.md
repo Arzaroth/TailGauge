@@ -25,7 +25,7 @@ in the provider's own `up` / `down` argv ([../architecture/providers.md](../arch
 - Only a user's click turns the switch into a command. Mirroring the daemon
   onto it must not: GNOME 47+ emits `toggled` from `setToggleState`, so the
   extension blocks its handler while syncing (see
-  [../../CLAUDE.md](../../CLAUDE.md), "Frontend parity"). The Plasma and
+  [../../GUIDE.md](../../GUIDE.md), "Frontend parity"). The Plasma and
   Omarchy switches act on `onToggled`, which a programmatic set never fires.
 - The click runs `tailgauge ctl --provider <active> up|down`, then a delayed
   refresh (`DELAYED_REFRESH_MS` 600 in GNOME). "Turning it on…" shows as the

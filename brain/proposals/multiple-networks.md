@@ -184,7 +184,7 @@ All unprivileged except `mux setup`:
 | `mux setup` | one pkexec: the user-owned tun, its address, route, resolved domain, persistent across reboots (S5) |
 | `mux run` / `mux status --json` | section 6 |
 
-Each new subcommand gets its alias everywhere CLAUDE.md lists (`ALIASES`,
+Each new subcommand gets its alias everywhere GUIDE.md lists (`ALIASES`,
 `install.sh`, `package.sh`, `check-package.sh`, PKGBUILDs, the compat
 bootstrap), or is declared alias-less like `--update`. Proposal: alias-less,
 these are not key-binding targets.
