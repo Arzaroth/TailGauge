@@ -132,16 +132,17 @@ DIR`. Exists because GNOME 45 drew every section one pixel tall and no other
 test could see it. Run at 45 and 50 after any
 `extension.ts` change.
 
-[The QML lint test](../../tests/qml/lint.sh) checks warning-only output,
-mixed diagnostics and the built Plasma settings file. A missing UI directory
-fails even when settings files exist.
+[The QML lint test](../../tests/qml/lint.sh) covers the built Plasma settings file and
+missing UI directories. Exit codes 1 and 255 require a missing KDE or Quickshell
+import warning. Syntax errors, unreadable files and silent failures still fail
+the check, including file errors mixed with expected import warnings.
 
 ## Branch checks
 
 Run `mise run check` during development. Run `mise run gate` on committed
 changes after fetching the target branch. Set `BASE_REF` for a non-default
 target. Run `pnpm install --frozen-lockfile` first. The local gate and CI share helper checks for shell syntax,
-ShellCheck and executable modes. On Linux they also check the systemd unit,
+ShellCheck and executable modes on scripts, gate tasks, repository helpers and the QML lint test. On Linux they also check the systemd unit,
 QML syntax, built extension, manifests, versions and settings schemas, then
 exercise the GNOME and QML frontends. Linux CI enforces at least 85% Rust line coverage across the workspace. Raise the floor toward 98% as coverage improves.
 
