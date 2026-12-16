@@ -15,5 +15,10 @@
   ],
   "brain/features/zerotier.md": [
     "crates/tailgauge/src/networks.rs"
+  ],
+  "brain/architecture/testing.md": [
+    ".github/workflows/ci.yml",
+    ".repo/coverage",
+    ".repo/test"
   ]
 }

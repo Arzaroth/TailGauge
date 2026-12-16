@@ -1,8 +1,7 @@
 # Testing
 
-Almost everything is a cargo test. Five layers, each covering a boundary the
-others cannot reach; the first four run in CI ([../operations.md](../operations.md)),
-the last is local and opt-in. No coverage tooling or floor exists in this repo.
+The first five layers run in [CI](../operations.md). The live GNOME Shell
+suite is local and opt-in.
 
 | Layer | What it proves | Run |
 | --- | --- | --- |
@@ -131,7 +130,22 @@ DIR`. Exists because GNOME 45 drew every section one pixel tall and no other
 test could see it. Run at 45 and 50 after any
 `extension.ts` change.
 
+## Branch checks
+
+Run `mise run check` during development. Run `mise run gate` on committed
+changes after fetching the target branch. Set `BASE_REF` for a non-default
+target. Run `pnpm install --frozen-lockfile` first. The gate drives the GNOME and QML frontends, including schema validation. Linux CI enforces at least 85% Rust line coverage across the workspace. Raise the floor toward 98% as coverage improves.
+
+PRs check mapped contracts and compare security findings with the merge base.
+`mise run audit` checks the full history for secrets and the current tree for
+security issues. It also lists source changes since each mapped page was edited.
+Review those candidates against the tests before changing the documentation.
+
 ## Sources
+
+[Gate](../../mise-tasks/gate), [project tests](../../.repo/test),
+[coverage](../../.repo/coverage), [security workflow](../../.github/workflows/baseline.yml),
+[documentation checks](../../.repo/brain.py)
 
 - [`crates/tailgauge-core/tests/specification.rs`](../../crates/tailgauge-core/tests/specification.rs) (`fixture`, `NOW`), `crates/tailgauge-core/tests/fixtures/`
 - [`crates/tailgauge-core/tests/parity.rs`](../../crates/tailgauge-core/tests/parity.rs) (`PLASMA`, `GNOME`, `OMARCHY`, `frontends`)
