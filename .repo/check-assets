@@ -25,6 +25,10 @@ python3 -c "import xml.dom.minidom, sys; xml.dom.minidom.parse(sys.argv[1])" \
 
 plasmoid=$(node -e 'process.stdout.write(require("./plasma/org.tailgauge.plasmoid/metadata.json").KPlugin.Version)')
 echo "plasmoid=$plasmoid"
+if [[ -n ${TAILGAUGE_RELEASE_VERSION:-} && $plasmoid != "$TAILGAUGE_RELEASE_VERSION" ]]; then
+  echo "Expected release $TAILGAUGE_RELEASE_VERSION but the plasmoid declares $plasmoid" >&2
+  exit 1
+fi
 declare -A declared=(
   [gnome/tailgauge@arzaroth.github.io/metadata.json]=$(node -e 'process.stdout.write(require("./gnome/tailgauge@arzaroth.github.io/metadata.json")["version-name"])')
   [omarchy/arzaroth.tailgauge/manifest.json]=$(node -e 'process.stdout.write(require("./omarchy/arzaroth.tailgauge/manifest.json").version)')

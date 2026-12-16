@@ -21,11 +21,17 @@ if [[ -z $lint ]]; then
   exit 1
 fi
 
-# Some Qt releases return 1 for unavailable desktop imports on CI.
+# Qt 6 can return 1 or 255 for unavailable desktop imports.
 status=0
 out=$("$lint" "${plasma[@]}" "${config[@]}" "${omarchy[@]}" 2>&1) || status=$?
 echo "$out"
-if (( status > 1 )) || grep -qiE '(^[[:space:]]*(fatal )?error:|\[syntax\])' <<<"$out" || { (( status == 1 )) && ! grep -qi 'warning:' <<<"$out"; }; then
-  echo "QML validation failed (exit $status)" >&2
+if grep -qiE '(^[[:space:]]*(fatal )?error:|\[syntax\])' <<<"$out"; then
+  echo "QML validation reported errors" >&2
   exit 1
+fi
+if (( status != 0 )); then
+  if (( status != 1 && status != 255 )) || ! grep -qiE '^[[:space:]]*warning:' <<<"$out"; then
+    echo "QML validation failed (exit $status)" >&2
+    exit 1
+  fi
 fi

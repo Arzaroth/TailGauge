@@ -135,9 +135,7 @@ jobs:
           install: false
           cache: false
       - name: Check shell helpers and the systemd unit
-        run: |
-          mise install shellcheck
-          mise exec -- .repo/check-helpers
+        run: mise exec shellcheck -- .repo/check-helpers
 
   coverage:
     runs-on: ubuntu-latest
