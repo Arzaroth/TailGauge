@@ -1,14 +1,15 @@
 # Operations
 
-How TailGauge is built, tested, installed, released and debugged. There is no
-task runner: cargo, pnpm and the scripts in `scripts/` are the interface.
+How TailGauge is built, tested, installed, released and run.
 
 ## The gate
 
-"The gate" is every step of `.github/workflows/ci.yml`, in its order. The
-`release` skill keeps a runnable local copy (section 4 of
-`.claude/skills/release/SKILL.md`) and `feature-treatment` runs that copy before
-a PR. Run it in bash with `shopt -s globstar nullglob`.
+Install the frontend dependencies with `pnpm install --frozen-lockfile`.
+Use `mise run check` while editing. Run `BASE_REF=origin/master mise run gate`
+on committed work with full Git history. It runs the checks, Rust tests with
+coverage, documentation checks and security scans against the merge base.
+Linux also runs the desktop build and frontend harnesses and enforces the
+coverage floor. Run `mise run audit` for the full security and documentation audit.
 
 | CI job | Steps |
 | --- | --- |

@@ -13,6 +13,8 @@ suite is local and opt-in.
 | `tests/gnome/shell` | the extension's menu in a real GNOME Shell | `tests/gnome/shell/run.sh` |
 | `tests/zerotier` | not a suite: records the ZeroTier captures from two real nodes | `tests/zerotier/record.sh` (docker) |
 
+The [TUI tests](../../crates/tailgauge/src/tui.rs) render synthetic loading, warning and ready states in memory, including the header at narrow widths.
+
 ## Specification (`crates/tailgauge-core/tests/specification.rs`)
 
 The behaviour of `panel_spec` and the parsers, around 130 tests grouped by
@@ -134,7 +136,7 @@ test could see it. Run at 45 and 50 after any
 
 Run `mise run check` during development. Run `mise run gate` on committed
 changes after fetching the target branch. Set `BASE_REF` for a non-default
-target. Run `pnpm install --frozen-lockfile` first. The gate drives the GNOME and QML frontends, including schema validation. Linux CI enforces at least 85% Rust line coverage across the workspace. Raise the floor toward 98% as coverage improves.
+target. Run `pnpm install --frozen-lockfile` first. On Linux the gate drives the GNOME and QML frontends, including schema validation. Linux CI enforces at least 85% Rust line coverage across the workspace. Raise the floor toward 98% as coverage improves.
 
 PRs check mapped contracts and compare security findings with the merge base.
 `mise run audit` checks the full history for secrets and the current tree for

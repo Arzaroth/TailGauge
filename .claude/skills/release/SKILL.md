@@ -106,6 +106,7 @@ docker). Nothing else loads `extension.js`.
 git commit -am "[master] chore(release): x.y.z" -m "<why minor or patch, in a sentence or two>" \
   -m "The GNOME extension's integer version goes to <N>. It is what EGO orders uploads by, and no version-string search can find it." \
   -m "Co-Authored-By: <the session's attribution trailer>"
+BASE_REF=origin/master mise run gate || exit 1
 git tag -a vx.y.z -m vx.y.z
 git push origin master vx.y.z
 ```
