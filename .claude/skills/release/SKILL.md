@@ -79,13 +79,19 @@ docker). Nothing else loads `extension.js`.
 ## 5. Commit, tag, push
 
 ```bash
-git commit -am "[master] chore(release): x.y.z" -m "<why minor or patch, in a sentence or two>" \
+version=x.y.z
+git commit -am "[master] chore(release): $version" -m "<why minor or patch, in a sentence or two>" \
   -m "The GNOME extension's integer version goes to <N>. It is what EGO orders uploads by, and no version-string search can find it." \
-  -m "Co-Authored-By: <the session's attribution trailer>"
-BASE_REF=origin/master mise run gate || exit 1
-git tag -a vx.y.z -m vx.y.z
-git push origin master vx.y.z
+  -m "Co-Authored-By: <the session's attribution trailer>" || exit 1
+TAILGAUGE_RELEASE_VERSION="$version" BASE_REF=origin/master mise run gate || exit 1
+git tag -a "v$version" -m "v$version" || exit 1
+git push origin master "v$version"
 ```
+
+Set `version` to the intended release before running the commands. The gate
+compares that value with the manifests. If it fails, leave the commit untagged,
+commit any corrections as a new layer, then rerun the gate with the same intended
+version. Resume at the tag step only after the gate passes.
 
 ## 6. Watch the release
 
