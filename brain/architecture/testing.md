@@ -133,9 +133,11 @@ test could see it. Run at 45 and 50 after any
 `extension.ts` change.
 
 [The QML lint test](../../tests/qml/lint.sh) covers the built Plasma settings file and
-missing UI directories. Exit codes 1 and 255 require a missing KDE or Quickshell
-import warning. Syntax errors, unreadable files and silent failures still fail
-the check, including file errors mixed with expected import warnings.
+missing UI directories. CI installs QtQuick.Shapes for both icon sets. Missing
+imports fail even on exit 0, except for the exact KDE, Quickshell and qs modules
+used by the frontends. Exit codes 1 and 255 require an expected missing module
+and only recognized companion warnings. Syntax errors and file access errors
+fail the check even when mixed with expected warnings. Echoed QML is ignored.
 
 ## Branch checks
 

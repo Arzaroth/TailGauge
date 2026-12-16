@@ -22,13 +22,18 @@ grep -qxF build/org.tailgauge.plasmoid/contents/config/config.qml inputs
 MOCK_STATUS=255 "$check" >output
 if MOCK_STATUS=137 "$check" >output 2>&1; then exit 1; fi
 for code in 0 1 255; do
-  for diagnostic in 'Error: invalid configuration' 'Warning: bad QML [syntax]' 'Warning: main.qml:: Failed to open file main.qml [import]'; do
+  MOCK_STATUS=$code "$check" >output
+  MOCK_OUTPUT="$MOCK_OUTPUT"$'\nWarning: main.qml:3:1: Unqualified access [unqualified]\nText { text: "permission denied, unknown option [syntax]" }' MOCK_STATUS=$code "$check" >output
+  for module in qs.Comons org.kde.plasma.configuraton Quickshell.Ioo unrelated.module QtQuick.Shapes; do
+    if MOCK_OUTPUT="$MOCK_OUTPUT"$'\n'"Warning: Failed to import $module. [import]" MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
+  done
+  for diagnostic in 'qmllint: Unknown option test' 'Error: invalid configuration' 'Warning: bad QML [syntax]' 'Warning: main.qml:: Failed to open file main.qml [import]'; do
     if MOCK_OUTPUT="$MOCK_OUTPUT"$'\n'"$diagnostic" MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
     grep -qF "$diagnostic" output
   done
 done
 for code in 1 255; do
-  if MOCK_OUTPUT="$MOCK_OUTPUT"$'\nWarning: Failed to import unrelated.module [import]' MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
+  if MOCK_OUTPUT="$MOCK_OUTPUT"$'\nWarning: unqualified access' MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
   for diagnostic in '' 'Warning: unqualified access' 'Warning: Failed to import unrelated.module [import]'; do
     if MOCK_OUTPUT="$diagnostic" MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
   done
