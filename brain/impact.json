@@ -21,6 +21,7 @@
     ".repo/coverage",
     ".repo/lint",
     ".repo/check-*",
+    ".repo/qml_lint.py",
     ".repo/test"
   ]
 }

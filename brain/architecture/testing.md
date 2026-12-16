@@ -135,9 +135,11 @@ test could see it. Run at 45 and 50 after any
 [The QML lint test](../../tests/qml/lint.sh) covers the built Plasma settings file and
 missing UI directories. CI installs QtQuick.Shapes for both icon sets. Missing
 imports fail even on exit 0, except for the exact KDE, Quickshell and qs modules
-used by the frontends. Exit codes 1 and 255 require an expected missing module
-and only recognized companion warnings. Syntax errors and file access errors
-fail the check even when mixed with expected warnings. Echoed QML is ignored.
+used by the frontends. The [JSON checker](../../.repo/qml_lint.py) runs once per file.
+Exit codes 1 and 255 require an expected missing module in that file and only
+recognized companion warnings. Qt 6.4 reports unclassified warnings in revision 3.
+Syntax errors, file access errors and tool diagnostics on stderr fail the check.
+Source comments never act as diagnostics.
 
 ## Branch checks
 
@@ -145,7 +147,7 @@ Run `mise run check` during development. Run `mise run gate` on committed
 changes after fetching the target branch. If `origin/HEAD` is missing or points to the wrong target,
 set `BASE_REF` to the remote-tracking ref for the PR target branch. For a PR
 that targets `master` on `origin`, run
-`BASE_REF=origin/master mise run gate`. Run `pnpm install --frozen-lockfile` first. The local gate and CI share helper checks for shell syntax,
+`BASE_REF=origin/master mise run gate`. Lint runs `pnpm install --frozen-lockfile` if the local TypeScript compiler is missing. The local gate and CI share helper checks for shell syntax,
 ShellCheck and executable modes on scripts, gate tasks, repository helpers and the QML lint test. On Linux they also check the systemd unit,
 QML syntax, built extension, manifests, versions and settings schemas, then
 exercise the GNOME and QML frontends. Linux CI enforces at least 85% Rust line coverage across the workspace. Raise the floor toward 98% as coverage improves.

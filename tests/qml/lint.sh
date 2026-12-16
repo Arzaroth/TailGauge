@@ -5,6 +5,16 @@ check="$PWD/.repo/check-qml"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
+checker=$(dirname "$check")/qml_lint.py
+for qt in qmllint6 /usr/lib/qt6/bin/qmllint qmllint; do
+  if version=$("$qt" --version 2>/dev/null) && [[ $version == *" 6."* ]]; then
+    printf '%s\n' 'import QtQuick' 'import org.kde.plasma.plasmoid' 'PlasmoidItem {} // [syntax]' >Comment.qml
+    python3 "$checker" "$qt" Comment.qml
+    printf '%s\n' 'import QtQuick' 'Item {' >Invalid.qml
+    if python3 "$checker" "$qt" Invalid.qml >output 2>&1; then exit 1; fi
+    break
+  fi
+done
 export PATH="$tmp:$PATH"
 mkdir -p build/org.tailgauge.plasmoid/contents/{ui,config} build/arzaroth.tailgauge
 touch build/org.tailgauge.plasmoid/contents/{ui/Main,config/config}.qml build/arzaroth.tailgauge/Widget.qml
