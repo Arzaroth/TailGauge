@@ -15,6 +15,13 @@ for qt in qmllint6 /usr/lib/qt6/bin/qmllint qmllint; do
     printf '%s\n' 'import QtQuick' 'import org.kde.kirigami' 'Rectangle { widht: 20 }' >BadBinding.qml
     if python3 "$checker" "$qt" BadBinding.qml >output 2>&1; then exit 1; fi
     grep -q 'widht' output
+    printf '%s\n' 'import QtQuick' 'import org.kde.plasma.components as PlasmaComponents3' \
+      'PlasmaComponents3.Label {' '    visible: true' '}' >Desktop.qml
+    python3 "$checker" "$qt" Desktop.qml
+    sed '$d' Desktop.qml >Nested.qml
+    printf '%s\n' '    Rectangle {' '        widht: 20' '    }' '}' >>Nested.qml
+    if python3 "$checker" "$qt" Nested.qml >output 2>&1; then exit 1; fi
+    grep -q 'widht' output
     break
   fi
 done

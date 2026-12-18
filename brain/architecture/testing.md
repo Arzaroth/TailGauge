@@ -140,7 +140,9 @@ Exit codes 1 and 255 require an expected missing module in that file and only
 recognized companion warnings. Qt 6.4 reports unclassified warnings in revision 3.
 A missing desktop import cannot excuse unrelated binding errors in the same file.
 The checker allows known desktop members and delegate diagnostics explicitly.
-The regression suite covers a misspelled Rectangle property alongside a desktop import.
+Qt 6.10 also reports bindings on unresolved objects. Match them to the object
+named by the import warning. A misspelled Rectangle property still fails, even
+inside a missing Plasma component.
 Syntax errors, file access errors and tool diagnostics on stderr fail the check.
 Source comments never act as diagnostics.
 
