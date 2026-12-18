@@ -113,9 +113,8 @@ the same layout as smith's and wyrmyon's. The repository secrets
 `secret.asc` and `passphrase` files; the public half is
 `packaging/tailgauge.asc`.
 
-Feature branches go through `feature-treatment`: rebase, parallel finder
-review, fixes as new layers, docs, gate, PR worked with `babysit-pr` to a
-**rebase merge**, release, `wt remove`.
+Prepare branches with `babysit-pr`. Update the brain, run the committed gate
+and follow hosted OCR on ready PRs. Verify the current head before merging.
 
 ## Upstream watching
 
@@ -146,5 +145,5 @@ Omarchy needs `omarchy-restart-shell` for QML edits.
 
 - `.github/workflows/ci.yml` (jobs `binary`, `frontends`, `helpers`, `coverage`), `.github/workflows/release.yml`
 - `scripts/build.sh`, `scripts/install.sh`, `scripts/compat/tailgauge-update`, `systemd/tailgauge-receive.service`
-- `.claude/skills/release/SKILL.md`, `.claude/skills/feature-treatment/SKILL.md`, `.claude/skills/upstream-check/SKILL.md`, `.claude/skills/upstream-check/BASELINES.md`
+- `.claude/skills/release/SKILL.md`, `.claude/skills/upstream-check/SKILL.md`, `.claude/skills/upstream-check/BASELINES.md`
 - `crates/tailgauge/src/project.rs` (distribution tests), `README.md` (Development)
