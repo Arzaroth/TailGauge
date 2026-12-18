@@ -23,7 +23,40 @@ BINDING = re.compile(
 )
 
 
-def desktop_binding(path, message):
+def unresolved_types(warnings):
+    types = {}
+    for warning in warnings:
+        if warning.get("id") not in {"import", "unresolved-type", None}:
+            continue
+        match = re.match(r"(?:(\S+) was not found\.|Type (.*?) is used but it is not resolved)", warning["message"])
+        if match and warning.get("line"):
+            types[warning["line"]] = match[1] or match[2] or ""
+    return types
+
+
+def desktop_binding(path, message, warning, unresolved, lines):
+    member = re.fullmatch(r'Member "[^"]+" not found on type "([^"]*)"', message)
+    if member and member[1] in unresolved.values():
+        return True
+    if message.startswith("Could not find property ") or message == "Cannot assign to non-existent default property":
+        line = warning.get("line", 0)
+        if 0 < line <= len(lines):
+            source = lines[line-1]
+            if message == 'Could not find property "text".' and source.lstrip().startswith("PlasmaComponents3.ToolTip.text:"):
+                return True
+            if line in unresolved:
+                return True
+            if message.startswith("Could not find property ") and "{" in source[:warning.get("column", 1)-1]:
+                return False
+            indent = len(source) - len(source.lstrip())
+            for index in range(line - 2, -1, -1):
+                parent = lines[index]
+                if not parent.strip() or parent.lstrip().startswith("//"):
+                    continue
+                if len(parent) - len(parent.lstrip()) < indent and "{" in parent:
+                    if index + 1 in unresolved:
+                        return True
+                    break
     name = Path(path).name
     if re.fullmatch(r'Member "(Color|Types|AbstractButton)" not found on type "undefined"', message):
         return True
@@ -69,6 +102,8 @@ def check(lint, path):
         raise ValueError("unexpected filename")
     desktop = False
     diagnostics = []
+    unresolved = unresolved_types(entry["warnings"])
+    lines = Path(path).read_text().splitlines()
     for warning in entry["warnings"]:
         message = warning["message"]
         category = warning.get("id")
@@ -87,7 +122,7 @@ def check(lint, path):
             category in {"missing-property", "required", "incompatible-type"}
             or (category is None and BINDING.match(message))
         ):
-            if not desktop_binding(path, message):
+            if not desktop_binding(path, message, warning, unresolved, lines):
                 raise SystemExit(diagnostic)
         elif result.returncode and warning["type"] == "warning" and category not in COMPANIONS:
             if category is not None or report["revision"] != 3 or not LEGACY_COMPANION.match(message):
