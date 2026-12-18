@@ -18,4 +18,6 @@
 
 **Evidence** The [test setup](../architecture/testing.md) describes the local and CI checks.
 
+On 2026-12-18 the maintainer requested a fix for the [mixed diagnostics case](https://github.com/Arzaroth/TailGauge/pull/35#discussion_r4953249413). Codex narrowed binding exceptions to known diagnostics because one missing module could hide an unrelated invalid property even when Qt returned success.
+
 **Revisit** When the supported Qt versions or desktop imports change.

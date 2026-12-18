@@ -12,6 +12,9 @@ for qt in qmllint6 /usr/lib/qt6/bin/qmllint qmllint; do
     python3 "$checker" "$qt" Comment.qml
     printf '%s\n' 'import QtQuick' 'Item {' >Invalid.qml
     if python3 "$checker" "$qt" Invalid.qml >output 2>&1; then exit 1; fi
+    printf '%s\n' 'import QtQuick' 'import org.kde.kirigami' 'Rectangle { widht: 20 }' >BadBinding.qml
+    if python3 "$checker" "$qt" BadBinding.qml >output 2>&1; then exit 1; fi
+    grep -q 'widht' output
     break
   fi
 done
@@ -38,6 +41,13 @@ warnings = [{"id": "import", "type": "warning", "message": f"Failed to import {m
 if case == "mixed" and path.name == "Widget.qml":
     warnings = []
 warnings.append({"id": "unqualified", "line": 7, "column": 4, "type": "warning", "message": "Unqualified access"})
+for category, message in (
+    ("missing-property", 'Could not find property "widht".'),
+    ("required", "Component is missing required property foo from Button"),
+    ("incompatible-type", "Cannot assign binding of type int to Rectangle"),
+):
+    if case == category:
+        warnings.append({"id": category, "type": "warning", "message": message})
 revision = 6
 if "LEGACY" in os.environ:
     if case == "legacy-unknown":
@@ -65,6 +75,10 @@ for code in 0 1 255; do
   MOCK_STATUS=$code "$check" >output
   for module in qs.Comons org.kde.plasma.configuraton Quickshell.Ioo unrelated.module QtQuick.Shapes; do
     if MODULE=$module MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
+  done
+  for diagnostic in missing-property required incompatible-type; do
+    if CASE=$diagnostic MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
+    if LEGACY=1 CASE=$diagnostic MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi
   done
   for diagnostic in syntax critical access config broken; do
     if CASE=$diagnostic MOCK_STATUS=$code "$check" >output 2>&1; then exit 1; fi

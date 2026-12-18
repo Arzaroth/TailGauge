@@ -138,6 +138,9 @@ imports fail even on exit 0, except for the exact KDE, Quickshell and qs modules
 used by the frontends. The [JSON checker](../../.repo/qml_lint.py) runs once per file.
 Exit codes 1 and 255 require an expected missing module in that file and only
 recognized companion warnings. Qt 6.4 reports unclassified warnings in revision 3.
+A missing desktop import cannot excuse unrelated binding errors in the same file.
+The checker allows known desktop members and delegate diagnostics explicitly.
+The regression suite covers a misspelled Rectangle property alongside a desktop import.
 Syntax errors, file access errors and tool diagnostics on stderr fail the check.
 Source comments never act as diagnostics.
 
