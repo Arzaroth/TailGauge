@@ -21,7 +21,7 @@ named exactly as the JSON names it: there is nothing to generate it from.
   rows and its `empty` reads `Loading machines...`, and the lists the binary
   skipped (exit nodes, accounts, NetBird's networks) are empty. A frontend
   never draws a light panel while its own is open
-  ([decision 0013](../decisions.md#0013-a-closed-panel-is-read-light-and-the-core-says-so)).
+  ([decision 0013](../decisions/DEC-0013-closed-panel-reads-light.md)).
 - **`bar`** (`bar::bar_state`): `connected` if any installed provider's summary
   is running, `warning` if any needs login, `crossed` when neither. With no
   summaries yet it falls back to the active provider's `active` and
@@ -48,7 +48,7 @@ named exactly as the JSON names it: there is nothing to generate it from.
   no stamp (no `/proc`) never writes. It
   hands the order in as
   `PanelState::connected_order`
-  ([decision 0008](../decisions.md#0008-the-bar-icon-wears-the-mark-of-the-provider-that-connected-first)).
+  ([decision 0008](../decisions/DEC-0008-bar-icon-first-connected-mark.md)).
 - **`header`** (`panel_header`): `title` is the machine name when the provider
   is drivable and reported one, else the provider label. `meta` is
   `ACTIVE_PHRASES[phraseIndex rem 10]` while active, `<Label> needs your
@@ -164,7 +164,7 @@ desktop frontend updates apart from the binary, so the panel stays readable
 one release either side ([distribution.md](distribution.md#stores)): a row
 action, a row kind or a field an older frontend would misdraw is emitted only
 when `features` names it, and a feature a frontend lists that the binary does
-not know is ignored ([decision 0012](../decisions.md#0012-a-frontend-opts-into-what-it-can-draw)).
+not know is ignored ([decision 0012](../decisions/DEC-0012-frontend-feature-opt-in.md)).
 
 ## Strings
 

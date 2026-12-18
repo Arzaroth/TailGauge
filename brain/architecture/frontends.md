@@ -41,7 +41,7 @@ Each has one service file that owns the subprocesses (`ProviderService.qml`,
   (the `attentive` setter in `provider.ts`, `onAttentiveChanged` in the QML
   services), queued behind the light poll in flight, so the machines arrive
   with the first whole answer and are never emptied by a light one
-  ([decision 0013](../decisions.md#0013-a-closed-panel-is-read-light-and-the-core-says-so)).
+  ([decision 0013](../decisions/DEC-0013-closed-panel-reads-light.md)).
 - **Skips an answer it has already drawn.** `_drawn` holds the text of the
   answer last assigned; the same text again is not parsed (a 4,000-machine
   panel is 13 MB of JSON), only checked against `_desired`. A local patch

@@ -33,7 +33,7 @@ Non-goals:
 Built from the vendors' public CLI help and docs, RFC 1928 (SOCKS5) and our own
 spikes. Nobody working on it reads the source of maisem/tailmix or
 GrowlyX/tailmux (both BSD-3-Clause); their READMEs are the only contact.
-Recorded as a decision in `brain/decisions.md` so the provenance holds.
+Record it as a decision in [brain/decisions](../decisions/README.md) when the work starts, so the provenance holds.
 
 ## 2. Terms
 

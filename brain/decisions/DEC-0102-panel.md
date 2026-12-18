@@ -6,7 +6,7 @@
 
 **Who** Original decision maker unknown. Codex recorded the surviving evidence on 2026-12-18.
 
-**When** unknown
+**When** 2026-09-16
 
 **What** One panel call returns labels, rows, visibility and cursor order for the frontends.
 
@@ -16,7 +16,7 @@
 
 **Tests** `crates/tailgauge-core/tests/parity.rs` `crates/tailgauge-core/tests/specification.rs`
 
-**Evidence** [Original decision 0001](../decisions.md#0001-the-panel-is-resolved-in-the-binary)
+**Evidence** [Original decision DEC-0001](DEC-0001-panel-resolved-in-binary.md), released in 0.5.0 on 2026-09-16.
 
 **Revisit** When a frontend needs information the shared panel cannot represent.
 

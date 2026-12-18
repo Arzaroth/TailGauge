@@ -16,7 +16,7 @@ the answer. Every leaf doc cites the real source files if you need to go deeper.
 1. Know the topic? Jump straight to its file via the indexes below.
 2. Have a question, not a topic? Scan **Find by question** first.
 3. Need a term defined? See [glossary.md](glossary.md).
-4. Want the "why" behind a design? See [decisions.md](decisions.md).
+4. Want the "why" behind a design? See [decisions/](decisions/README.md).
 5. About to change something? The rules a change can break, each with the
    incident behind it, are in the repo's `GUIDE.md`.
 
@@ -32,7 +32,7 @@ use the indexes.
 | [stack.md](stack.md) | Rust edition and MSRV, the two crates and their dependencies, selvedge, TypeScript, pnpm, Qt 6, the programs called at runtime. |
 | [operations.md](operations.md) | The gate, build and install scripts, the 0.4.0 upgrade path, releases, upstream watching, where each desktop logs. |
 | [glossary.md](glossary.md) | Domain and technical terms, with the synonyms to avoid. |
-| [decisions.md](decisions.md) | The non-obvious decisions and their rationale. |
+| [decisions/](decisions/README.md) | The non-obvious decisions and their rationale, one record per file. |
 
 ## Architecture (the how) - [architecture/index.md](architecture/index.md)
 
@@ -75,7 +75,7 @@ pick it up.
 | If you're asking... | Go to |
 |---|---|
 | Where is the panel built? Why can't a frontend decide what to show? | [architecture/panel-spec.md](architecture/panel-spec.md) |
-| Why does a closed panel show no machines? What does `closed` change? | [decisions.md](decisions.md) (0013), [architecture/frontends.md](architecture/frontends.md) |
+| Why does a closed panel show no machines? What does `closed` change? | [DEC-0013](decisions/DEC-0013-closed-panel-reads-light.md), [architecture/frontends.md](architecture/frontends.md) |
 | How do I add a section or a row field? | [architecture/panel-spec.md](architecture/panel-spec.md), [architecture/frontends.md](architecture/frontends.md) |
 | What does `parity.rs` forbid, and why did my frontend change fail it? | [architecture/panel-spec.md](architecture/panel-spec.md) |
 | How does the panel notice a change without a daemon? | [architecture/overview.md](architecture/overview.md), [architecture/providers.md](architecture/providers.md) |
@@ -85,7 +85,7 @@ pick it up.
 | Why does a Headscale tailnet show no Mullvad? | [architecture/providers.md](architecture/providers.md) |
 | Can TailGauge be on two tailnets (or two NetBird networks) at once? | Not yet: [proposals/multiple-networks.md](proposals/multiple-networks.md) |
 | Why does a click show the switch moved before the daemon agrees? | [features/connection.md](features/connection.md) |
-| Why does the bar icon not toggle the connection? | [architecture/frontends.md](architecture/frontends.md), [decisions.md](decisions.md) |
+| Why does the bar icon not toggle the connection? | [architecture/frontends.md](architecture/frontends.md), [DEC-0002](decisions/DEC-0002-bar-icon-describes-machine.md) |
 | How is a Mullvad exit node set, and where does the shortlist live? | [features/exit-nodes.md](features/exit-nodes.md) |
 | How does search work without rebuilding the panel? | [features/machines.md](features/machines.md), [architecture/panel-spec.md](architecture/panel-spec.md) |
 | Why does `tailgauge-ctl` still work? Where is a subcommand's alias? | [architecture/binary.md](architecture/binary.md), [architecture/distribution.md](architecture/distribution.md) |
@@ -105,6 +105,6 @@ note it. The enforceable version of this rule lives in the repo's `GUIDE.md`
 ("The brain (knowledge base)"). New feature -> new `features/<name>.md` + a row
 in [features/index.md](features/index.md) + a row here. New subsystem -> an
 `architecture/*.md` + rows in its index and here. New term ->
-[glossary.md](glossary.md); new decision -> [decisions.md](decisions.md).
+[glossary.md](glossary.md); new decision -> [decisions/](decisions/README.md).
 
 See the [decision register](decisions/README.md) for rule ownership, rationale and evidence.

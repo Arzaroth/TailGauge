@@ -107,7 +107,7 @@ three desktops:
   no remembered name, which is read in full
   ([exit nodes](../features/exit-nodes.md#in-the-bar)); opening asks for the whole panel
   at once, and a light answer is never drawn on an open panel
-  ([decision 0013](../decisions.md#0013-a-closed-panel-is-read-light-and-the-core-says-so)).
+  ([decision 0013](../decisions/DEC-0013-closed-panel-reads-light.md)).
 - **Settle.** 600 ms after any command finishes, one more refresh (GNOME also
   clears the progress line after `ACTION_STATUS_MS`, 2.2 s).
 

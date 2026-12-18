@@ -5,7 +5,7 @@ ZeroTier is the third row of the provider registry, driven through
 always runs and each network is joined or left on its own, so TailGauge's
 switch is built from its networks. The registry, the backend trait and the
 parser are in [../architecture/providers.md](../architecture/providers.md);
-the why is [decision 0010](../decisions.md#0010-zerotiers-switch-leaves-and-rejoins-its-networks).
+the why is [decision 0010](../decisions/DEC-0010-zerotier-switch-leaves-networks.md).
 
 ## What ZeroTier gets
 

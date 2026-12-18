@@ -26,7 +26,7 @@ providers with the `accounts` capability have it, which today is Tailscale.
   action, "Rename", when the provider has the `rename_accounts` capability
   and the frontend lists `rename` in `--ui`'s `features`: a 0.11.0 frontend
   misdraws an action it does not know, so it gets the rows it was written
-  for, [decision 0012](../decisions.md#0012-a-frontend-opts-into-what-it-can-draw)).
+  for, [decision 0012](../decisions/DEC-0012-frontend-feature-opt-in.md)).
   Visible when the provider has accounts
   **and** there is a choice: more than one profile, or the operator prompt
   (`connections_appear_only_with_a_choice_to_make`); or, for any provider,
@@ -86,7 +86,7 @@ A switch, an exit node or the
 header switch asked from any surface while a rename is away on another
 profile waits for it to come back instead of landing in between, where it
 would act on the wrong profile or be undone by the switch back
-([decision 0011](../decisions.md#0011-profile-changes-queue-on-a-lock-in-ctl)).
+([decision 0011](../decisions/DEC-0011-profile-changes-queue-on-lock.md)).
 Without a lock (no cache directory) the command still runs, except a rename,
 which refuses: it is the one that borrows a profile.
 

@@ -66,7 +66,7 @@ that blur it. Back to the root map: [BRAIN.md](BRAIN.md).
   actions, copy options, payload. Avoid: item, entry.
 - **Features** (`--ui`) - what a frontend says it can draw beyond 0.11.0's
   panel (`panel::FEATURES`, today `rename`); absent is an older frontend. See
-  [decision 0012](decisions.md#0012-a-frontend-opts-into-what-it-can-draw).
+  [decision 0012](decisions/DEC-0012-frontend-feature-opt-in.md).
   Avoid: capabilities (a provider's), flags.
 - **Parity** - the rule that a user-facing feature lands on all four surfaces
   (Plasma, GNOME, Omarchy and the TUI, which is exempt from the desktops'
@@ -81,7 +81,7 @@ that blur it. Back to the root map: [BRAIN.md](BRAIN.md).
 - **Closed / light panel** - a panel asked for while it is not on screen
   (`Ui.closed`), read light and resolved with `light: true`: the bar and the
   header are whole, the lists are not, and an open panel never draws one.
-  Absent `closed` is open. See [decisions.md](decisions.md#0013-a-closed-panel-is-read-light-and-the-core-says-so).
+  Absent `closed` is open. See [DEC-0013](decisions/DEC-0013-closed-panel-reads-light.md).
   Avoid: peersWanted, background poll, lite.
 - **Light read** - a provider's status without its peers
   (`Backend::light_status`, `Detail::Light`): Tailscale's `--peers=false`,

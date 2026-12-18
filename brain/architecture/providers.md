@@ -38,7 +38,7 @@ a `&'static dyn Backend` with one implementation per provider in
   panel the way a provider without the feature does. A report never grants
   what the row lacks (`what_the_daemon_reports_narrows_what_the_provider_can_do`,
   `a_headscale_tailnet_offers_its_exit_nodes_and_taildrop_but_no_mullvad`).
-  [Decision 0009](../decisions.md#0009-each-provider-is-a-backend-behind-one-trait-and-its-capabilities-narrow-at-runtime).
+  [Decision 0009](../decisions/DEC-0009-provider-backends-and-capabilities.md).
 - **The argv lives on the backend.** `status()` and `parse_status(raw)` exist
   for every provider; `read_status(run)` gathers what the parser reads, one
   `status()` call unless the backend overrides it (ZeroTier makes three).
