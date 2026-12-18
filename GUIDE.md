@@ -370,8 +370,9 @@ is the procedure.
   `brain/features/index.md` and the features table in `brain/BRAIN.md`. New
   cross-cutting subsystem -> add or update a `brain/architecture/*.md` and its
   index rows.
-- Capture the WHY in `brain/decisions.md` (a decision with real alternatives
-  gets the next `NNNN` number) and new or renamed terms in `brain/glossary.md`,
+- Capture the WHY as a record in `brain/decisions/` with
+  `mise run decision new <slug>` (append `--adr` for a decision with real
+  alternatives) and new or renamed terms in `brain/glossary.md`,
   with an `Avoid:` list, as they happen.
 - A new rule a future change could break, with the incident that taught it,
   goes in the matching section of this file; the brain doc links to it rather

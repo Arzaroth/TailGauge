@@ -105,6 +105,6 @@ note it. The enforceable version of this rule lives in the repo's `GUIDE.md`
 ("The brain (knowledge base)"). New feature -> new `features/<name>.md` + a row
 in [features/index.md](features/index.md) + a row here. New subsystem -> an
 `architecture/*.md` + rows in its index and here. New term ->
-[glossary.md](glossary.md); new decision -> [decisions/](decisions/README.md).
+[glossary.md](glossary.md); new decision -> `mise run decision new <slug>`, see [decisions/](decisions/README.md).
 
 See the [decision register](decisions/README.md) for rule ownership, rationale and evidence.
