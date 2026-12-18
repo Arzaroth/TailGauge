@@ -11,20 +11,44 @@ DESKTOP = {
     "org.kde.plasma.plasmoid", "qs.Commons", "qs.Ui", "Quickshell", "Quickshell.Io",
 }
 COMPANIONS = {
-    "block-scope-var-declaration", "import", "incompatible-type", "inheritance-cycle",
-    "missing-property", "required", "type-instantiated-recursively", "unqualified",
+    "block-scope-var-declaration", "import", "inheritance-cycle",
+    "type-instantiated-recursively", "unqualified",
     "unresolved-type", "use-proper-function",
 }
 
 
+BINDING = re.compile(
+    r"Binding assigned to |Could not find property |Property \"|Member \"|"
+    r"Component is missing required property |Cannot assign binding of type |Type is a list\."
+)
+
+
+def desktop_binding(path, message):
+    name = Path(path).name
+    if re.fullmatch(r'Member "(Color|Types|AbstractButton)" not found on type "undefined"', message):
+        return True
+    if name == "Panel.qml" and re.fullmatch(
+        r'Could not find property "(foreground|visible|width|accent|fontFamily|cursorIndex|focusable|options|value)"\.'
+        r'|Cannot assign binding of type PanelHero to QObject', message
+    ):
+        return True
+    if name == "FullRep.qml" and re.fullmatch(
+        r'Member "(contentItem|contentHeight|contentY)" not found on type '
+        r'("QQuickItem"|QQuickControl::contentItem with type QQuickItem)', message
+    ):
+        return True
+    return bool(re.fullmatch(
+        r"Component is missing required property (index|modelData) from "
+        r"(CopyChoice|PanelActionButton|RowView|PlasmaComponents3\.ToolButton)", message
+    ))
+
+
 LEGACY_COMPANION = re.compile(
-    r"Unqualified access$|Binding assigned to .* but no property .* exists in the current element\.$|"
+    r"Unqualified access$|"
     r"(?:Type \S+|'[^']+') is used but it is not resolved$|\S+ was not found\. Did you add all import paths\?$|"
-    r'Property "[^"]+" (?:not found on type |is a (?:QJSValue|variant) property\.)|'
     r"no matching signal found for handler |Warnings occurred while importing (?:module |base modules:)|"
     r"Cannot assign to non-existent default property$|unknown (?:grouped|attached) property scope |"
-    r"Component is missing required property |Type is a list\. You cannot access |"
-    r"Cannot assign binding of type |\S+ is part of an inheritance cycle: |"
+    r"\S+ is part of an inheritance cycle: |"
     r"Failed to find the following builtins: |Cannot defer property assignment to "
 )
 
@@ -59,6 +83,12 @@ def check(lint, path):
             if match[1].removesuffix(".") not in DESKTOP:
                 raise SystemExit(diagnostic)
             desktop = True
+        elif warning["type"] == "warning" and (
+            category in {"missing-property", "required", "incompatible-type"}
+            or (category is None and BINDING.match(message))
+        ):
+            if not desktop_binding(path, message):
+                raise SystemExit(diagnostic)
         elif result.returncode and warning["type"] == "warning" and category not in COMPANIONS:
             if category is not None or report["revision"] != 3 or not LEGACY_COMPANION.match(message):
                 raise SystemExit(diagnostic)
