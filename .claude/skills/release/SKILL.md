@@ -82,6 +82,7 @@ docker). Nothing else loads `extension.js`.
 version=x.y.z
 git commit -am "[master] chore(release): $version" -m "<why minor or patch, in a sentence or two>" \
   -m "The GNOME extension's integer version goes to <N>. It is what EGO orders uploads by, and no version-string search can find it." \
+  -m "Decision: DEC-20261219-c0191f" \
   -m "Co-Authored-By: <the session's attribution trailer>" || exit 1
 TAILGAUGE_RELEASE_VERSION="$version" BASE_REF=origin/master mise run gate || exit 1
 git tag -a "v$version" -m "v$version" || exit 1
@@ -92,6 +93,11 @@ Set `version` to the intended release before running the commands. The gate
 compares that value with the manifests. If it fails, leave the commit untagged,
 commit any corrections as a new layer, then rerun the gate with the same intended
 version. Resume at the tag step only after the gate passes.
+
+The `Decision:` line is what lets the gate's decision check pass: it names
+[the release bump record](../../../brain/decisions/DEC-20261219-c0191f-release-bump-files.md),
+which lists every file in the bump table. A file that starts carrying the
+version joins the table and that record in the same branch.
 
 ## 6. Watch the release
 
