@@ -90,10 +90,15 @@ TAILGAUGE_RELEASE_VERSION="$version" BASE_REF=origin/master mise run gate || exi
 Use babysit-pr to push the release branch to origin and open a ready PR
 on the GitHub mirror. Wait for CI, hosted OCR and required approvals.
 Integrate under AGENTS.md and verify the resulting master on both hosts.
-Check the integrated version and changelog and set `integrated_sha` to that exact commit.
+Check the integrated version and changelog. Set `integrated_sha` to the full
+commit ID verified on both hosts. Fetch the integration before tagging it.
 
 ```bash
-git tag -a "v$version" "${integrated_sha:?verify the merged release commit first}" -m "v$version" || exit 1
+git fetch origin master || exit 1
+commit=$(git rev-parse --verify --end-of-options "${integrated_sha:?verify the merged release commit first}^{commit}") || exit 1
+test "$commit" = "$integrated_sha" || exit 1
+git merge-base --is-ancestor "$commit" FETCH_HEAD || exit 1
+git tag -a "v$version" "$commit" -m "v$version" || exit 1
 git push origin "v$version"
 ```
 

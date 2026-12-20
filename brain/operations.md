@@ -78,11 +78,17 @@ unit, and only then deletes itself. It also answers `--json` with
 
 ## Release
 
-The `release` skill is the procedure. Semver, pre-1.0: minor for a new way to
-use the thing, patch for fix-only. Steps: docs sweep (`CHANGELOG.md`
-`[Unreleased]`, `README.md`, `omarchy/arzaroth.tailgauge/README.md`, committed
-first as `[master] docs: ...`), bump, `[master] chore(release): x.y.z`, gate,
-annotated `vx.y.z` tag, push, watch `release.yml`. A pushed tag is never moved:
+Follow the [release skill](../.claude/skills/release/SKILL.md). Before 1.0,
+bump the minor version for a new way to use the product and the patch
+version for fixes. On a release branch, update `[Unreleased]` in
+`CHANGELOG.md` and check `README.md` and `omarchy/arzaroth.tailgauge/README.md`.
+Commit any docs changes before the version bump, prefixing both subjects
+with the branch name in brackets. Run the gate and open a ready PR on the
+GitHub mirror. After CI, hosted OCR and required approvals, integrate on
+Forgejo and verify the resulting commit on both hosts. Fetch it, tag that
+exact commit with an annotated `vx.y.z`, push the tag and watch `release.yml`.
+
+A pushed tag is never moved:
 a failure inside the tagged tree costs a patch release; one outside it re-runs
 with `gh workflow run release.yml -f tag=vx.y.z`.
 

@@ -14,7 +14,7 @@
 
 **Why** Direct delivery can bypass the reviewer. Limiting repairs can leave a confirmed blocker in the final change. Checking corrective commits directly avoids another model pass.
 
-**Where** `AGENTS.md`, `.claude/skills/release/SKILL.md`
+**Where** `AGENTS.md`, `.claude/skills/release/SKILL.md`, `brain/operations.md`
 
 **Tests** `mise-tasks/gate` checks the committed change against its base. The delivery agent must separately verify review history, the corrective diff and required checks.
 
