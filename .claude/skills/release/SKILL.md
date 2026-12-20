@@ -14,7 +14,7 @@ file costs a whole patch release.
 
 ## 1. Pre-flight
 
-- Working tree clean, on `master`, up to date with `origin/master`.
+- Use a clean Worktrunk release branch based on the latest `origin/master`.
 - Previous version: `git describe --tags --abbrev=0` (tags are `vX.Y.Z`).
 - Pick the next semver: **minor** for a new way to use the thing (a feature, a
   new frontend or subcommand), **patch** for fix-only.
@@ -31,8 +31,8 @@ file costs a whole patch release.
   CI step).
 - **brain/**: a doc the release makes wrong (the **brain** skill). Normally
   fixed on the feature branch, so this too is a completeness check.
-- If the sweep changes anything, commit it on `master` first as
-  `[master] docs: ...`, separate from the release commit.
+- If the sweep changes anything, commit it on the release branch first as
+  `[<branch>] docs: ...`, separate from the release commit.
 
 ## 3. Bump
 
@@ -80,19 +80,27 @@ docker). Nothing else loads `extension.js`.
 
 ```bash
 version=x.y.z
-git commit -am "[master] chore(release): $version" -m "<why minor or patch, in a sentence or two>" \
+git commit -am "[$(git branch --show-current)] chore(release): $version" -m "<why minor or patch, in a sentence or two>" \
   -m "The GNOME extension's integer version goes to <N>. It is what EGO orders uploads by, and no version-string search can find it." \
   -m "Decision: DEC-20261219-c0191f" \
   -m "Co-Authored-By: <the session's attribution trailer>" || exit 1
 TAILGAUGE_RELEASE_VERSION="$version" BASE_REF=origin/master mise run gate || exit 1
-git tag -a "v$version" -m "v$version" || exit 1
-git push origin master "v$version"
+```
+
+Use babysit-pr to push the release branch to origin and open a ready PR
+on the GitHub mirror. Wait for CI, hosted OCR and required approvals.
+Integrate under AGENTS.md and verify the resulting master on both hosts.
+Check the integrated version and changelog and set `integrated_sha` to that exact commit.
+
+```bash
+git tag -a "v$version" "${integrated_sha:?verify the merged release commit first}" -m "v$version" || exit 1
+git push origin "v$version"
 ```
 
 Set `version` to the intended release before running the commands. The gate
 compares that value with the manifests. If it fails, leave the commit untagged,
 commit any corrections as a new layer, then rerun the gate with the same intended
-version. Resume at the tag step only after the gate passes.
+version. Resume with PR delivery after the gate passes.
 
 The `Decision:` line is what lets the gate's decision check pass: it names
 [the release bump record](../../../brain/decisions/DEC-20261219-c0191f-release-bump-files.md),
@@ -120,7 +128,7 @@ The release body is the `## [x.y.z]` CHANGELOG section followed by GitHub's
 generated "What's Changed" list (the workflow asks for both). If the run warns
 that it fell back to auto-generated notes, the heading did not match.
 
-If the workflow fails after the tag is pushed, fix on `master`, then either
+If the workflow fails after the tag is pushed, fix through a PR, then either
 re-run it against the existing tag (`gh workflow run release.yml -f tag=vx.y.z`)
 when the fix is outside the tagged tree, or cut the next patch when it is inside.
 Never move a pushed tag.
