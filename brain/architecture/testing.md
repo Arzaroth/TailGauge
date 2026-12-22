@@ -158,6 +158,9 @@ QML syntax, built extension, manifests, versions and settings schemas, then
 exercise the GNOME and QML frontends. Linux CI enforces at least 85% Rust line coverage across the workspace. Raise the floor toward 98% as coverage improves.
 
 The gate fails if the branch has no commits beyond the comparison base.
+It also fails if the branch exceeds a file limit in
+[reviewers.json](../../.repo/reviewers.json). See
+[DEC-20261222-d54e8c](../decisions/DEC-20261222-d54e8c-reviewer-file-limits.md).
 On a fork, fetch the upstream target and set `BASE_REF` to that ref.
 For a full scan without a branch diff, use `mise run audit`.
 
