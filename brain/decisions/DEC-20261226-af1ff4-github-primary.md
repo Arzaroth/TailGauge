@@ -14,7 +14,7 @@
 
 **Why** Keeping reviews and merges on GitHub prevents a push mirror from overwriting merged changes. A delayed backup can sync independently of CI and release publication.
 
-**Where** `AGENTS.md`, `.claude/skills/release/SKILL.md`
+**Where** `AGENTS.md`, `.claude/skills/release/SKILL.md`, `brain/operations.md`
 
 **Tests** `mise-tasks/gate` validates the committed branch. Verify the merged commit on GitHub and compare the refs after Forgejo syncs.
 
