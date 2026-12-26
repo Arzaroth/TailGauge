@@ -88,10 +88,10 @@ TAILGAUGE_RELEASE_VERSION="$version" BASE_REF=origin/master mise run gate || exi
 ```
 
 Use babysit-pr to push the release branch to origin and open a ready PR
-on the GitHub mirror. Wait for CI, hosted OCR and required approvals.
-Integrate under AGENTS.md and verify the resulting master on both hosts.
+on GitHub. Wait for CI, hosted OCR and required approvals.
+Integrate under AGENTS.md and verify the merged commit on GitHub.
 Check the integrated version and changelog. Set `integrated_sha` to the full
-commit ID verified on both hosts. Fetch the integration before tagging it.
+commit ID verified on GitHub. Fetch the integration before tagging it.
 
 ```bash
 git fetch origin master || exit 1

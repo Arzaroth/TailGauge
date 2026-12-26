@@ -28,8 +28,8 @@ line coverage floor. Run `mise run audit` for the full security and documentatio
   install Qt 6 declarative tools, the QML runtime, GLib tools and systemd-analyze.
 
 The baseline workflow runs the checks from the submitted branch. A maintainer
-reviews changes to the workflows, `.repo` rules and `mise-tasks` before landing
-on Forgejo. A green run alone cannot establish that the check itself is sound.
+reviews changes to the workflows, `.repo` rules and `mise-tasks` before merging
+on GitHub. A green run alone cannot establish that the check itself is sound.
 
 ## Build and install
 
@@ -83,9 +83,9 @@ bump the minor version for a new way to use the product and the patch
 version for fixes. On a release branch, update `[Unreleased]` in
 `CHANGELOG.md` and check `README.md` and `omarchy/arzaroth.tailgauge/README.md`.
 Commit any docs changes before the version bump, prefixing both subjects
-with the branch name in brackets. Run the gate and open a ready PR on the
-GitHub mirror. After CI, hosted OCR and required approvals, integrate on
-Forgejo and verify the resulting commit on both hosts. Fetch it, tag that
+with the branch name in brackets. Run the gate and open a ready PR on
+GitHub. After CI, hosted OCR and required approvals, merge there and
+verify the resulting commit. Fetch it, tag that
 exact commit with an annotated `vx.y.z`, push the tag and watch `release.yml`.
 
 A pushed tag is never moved:
